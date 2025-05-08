@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar, MapPin, Ticket as TicketIcon, DollarSign, ArrowLeft, Loader2, ShoppingCart, Info } from "lucide-react";
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils'; // Added import for cn
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -305,3 +306,4 @@ export default function EventDetailPage() {
     </div>
   );
 }
+
