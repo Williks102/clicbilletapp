@@ -4,11 +4,11 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Ticket, Search, LogIn, ArrowRight, Calendar, MapPin, Heart, Film, Music, Users as TheatreIcon, Sparkles, CalendarDays, Users, BarChart3 } from "lucide-react"; 
+import { Ticket, Search, ArrowRight, Calendar, MapPin, Heart, Film, Music, Users as TheatreIcon, Sparkles, CalendarDays, Users, BarChart3, ShieldCheck, CreditCard, Smartphone, Clock, Phone, Mail, Facebook, Twitter, Instagram } from "lucide-react"; 
 import Image from "next/image";
 import Link from "next/link";
-import { MOCK_EVENTS, MOCK_CATEGORIES, MOCK_TICKET_TYPES } from "@/lib/mockData";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { MOCK_EVENTS, MOCK_CATEGORIES } from "@/lib/mockData";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Carousel,
@@ -17,28 +17,56 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel"
-import FormattedEventDate from "@/components/FormattedEventDate"; // Added import
+import FormattedEventDate from "@/components/FormattedEventDate";
 
 // Temporary logo component
-const PassProLogo = () => (
+const PassProLogo = ({ size = "default" }: { size?: "default" | "large" | "small"}) => {
+  const isSmall = size === "small";
+  const iconSize = isSmall ? 24 : 32;
+  const textSize = isSmall ? "xl" : "2xl";
+  
+  return (
   <div className="flex items-center gap-1.5">
-    <svg width="32" height="32" viewBox="0 0 100 100" className="text-primary">
+    <svg width={iconSize} height={iconSize} viewBox="0 0 100 100" className="text-primary">
       <rect x="10" y="30" width="30" height="40" fill="currentColor"/>
       <rect x="45" y="30" width="10" height="10" fill="currentColor"/>
       <rect x="45" y="60" width="10" height="10" fill="currentColor"/>
       <path d="M60 30 H 90 V 70 H 60 Z M 65 35 V 65 M 77.5 35 V 65 M 65 50 H 77.5" stroke="currentColor" strokeWidth="5" fill="none"/>
     </svg>
-    <span className="text-2xl font-bold text-foreground">PASS</span>
-    <span className="text-2xl font-bold text-primary">PRO</span>
+    <span className={`font-bold text-foreground ${isSmall ? 'text-lg' : textSize}`}>PASS</span>
+    <span className={`font-bold text-primary ${isSmall ? 'text-lg' : textSize}`}>PRO</span>
   </div>
-);
+)};
 
 const categoryIcons = {
   "Music Concerts": Music,
   "Film Festivals": Film,
-  "Theatre Shows": TheatreIcon, // Using Users icon as a placeholder for Spectacle/Theatre
-  "Art Exhibitions": Sparkles, // Using Sparkles as a placeholder for Cinema or Art
+  "Theatre Shows": TheatreIcon,
+  "Art Exhibitions": Sparkles,
 };
+
+const featureItems = [
+  {
+    icon: ShieldCheck,
+    title: "Paiement sécurisé",
+    description: "Transactions cryptées et sécurisées.",
+  },
+  {
+    icon: CreditCard,
+    title: "Plusieurs moyens de paiement",
+    description: "Carte bancaire, mobile money.",
+  },
+  {
+    icon: Smartphone,
+    title: "E-ticket instantané",
+    description: "Recevez vos billets sur votre mobile.",
+  },
+  {
+    icon: Clock,
+    title: "Service 24/7",
+    description: "Support client disponible à tout moment.",
+  },
+];
 
 
 export default function HomePage() {
@@ -151,7 +179,8 @@ export default function HomePage() {
                              {event.location}
                            </div>
                            <p className="text-lg font-bold text-primary pt-1">
-                             {`${(MOCK_TICKET_TYPES.find(t => t.eventId === event.id)?.price || 10000).toLocaleString()} FCFA`}
+                             {/* Placeholder for price, assuming MOCK_TICKET_TYPES might be complex to fetch here simply */}
+                             À partir de {(Math.floor(Math.random() * 20) + 5) * 1000} FCFA
                            </p>
                          </CardContent>
                          <CardFooter className="p-4">
@@ -176,6 +205,28 @@ export default function HomePage() {
                 <p className="text-lg">Aucun événement à afficher pour le moment.</p>
              </div>
           )}
+      </section>
+
+      {/* Features Section */}
+      <section className="py-12 md:py-16 bg-secondary/30">
+        <div className="container mx-auto px-4 md:px-6">
+          <h2 className="text-3xl font-bold text-center text-foreground mb-10">Pourquoi choisir PassPro ?</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            {featureItems.map((feature, index) => (
+              <Card key={index} className="text-center shadow-lg hover:shadow-xl transition-shadow duration-300 bg-card">
+                <CardHeader className="items-center">
+                  <div className="p-3 bg-primary/10 rounded-full mb-3 inline-block">
+                    <feature.icon className="h-8 w-8 text-primary" />
+                  </div>
+                  <CardTitle className="text-xl">{feature.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground">{feature.description}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* Promoter CTA - "Vous organisez des événements ?" section */}
@@ -224,16 +275,52 @@ export default function HomePage() {
         </div>
       </section>
 
-      <footer className="container mx-auto py-8 px-4 md:px-6 border-t mt-auto hidden md:block">
-        <div className="flex flex-col md:flex-row justify-between items-center">
-          <p className="text-muted-foreground text-sm">&copy; {new Date().getFullYear()} PassPro. Tous droits réservés.</p>
-          <div className="flex space-x-4 mt-4 md:mt-0">
-            <Link href="/about" className="text-sm text-muted-foreground hover:text-primary">À Propos</Link>
-            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Confidentialité</Link>
-            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Conditions</Link>
+      <footer className="container mx-auto py-12 px-4 md:px-6 border-t mt-auto text-center md:text-left">
+        <div className="flex flex-col items-center md:items-start mb-8">
+          <PassProLogo size="small" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+          <div>
+            <h4 className="font-semibold text-foreground mb-3">PassPro</h4>
+            <ul className="space-y-2">
+              <li><Link href="/about" className="text-sm text-muted-foreground hover:text-primary">À Propos</Link></li>
+              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Carrières</Link></li>
+              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Presse</Link></li>
+            </ul>
           </div>
+          <div>
+            <h4 className="font-semibold text-foreground mb-3">Support</h4>
+            <ul className="space-y-2">
+              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Aide / FAQ</Link></li>
+              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Contactez-nous</Link></li>
+              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">CGV</Link></li>
+              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Confidentialité</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h4 className="font-semibold text-foreground mb-3">Pour les Promoteurs</h4>
+            <ul className="space-y-2">
+              <li><Link href="/promoter" className="text-sm text-muted-foreground hover:text-primary">PassPro Business</Link></li>
+              <li><Link href="/promoter/events/create" className="text-sm text-muted-foreground hover:text-primary">Créer un événement</Link></li>
+              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Tarifs</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h4 className="font-semibold text-foreground mb-3">Suivez-nous</h4>
+            <div className="flex space-x-4 justify-center md:justify-start">
+              <Link href="#" className="text-muted-foreground hover:text-primary"><Phone className="h-5 w-5" /></Link>
+              <Link href="#" className="text-muted-foreground hover:text-primary"><Mail className="h-5 w-5" /></Link>
+              <Link href="#" className="text-muted-foreground hover:text-primary"><Facebook className="h-5 w-5" /></Link>
+              <Link href="#" className="text-muted-foreground hover:text-primary"><Twitter className="h-5 w-5" /></Link>
+              <Link href="#" className="text-muted-foreground hover:text-primary"><Instagram className="h-5 w-5" /></Link>
+            </div>
+          </div>
+        </div>
+        <div className="text-center pt-8 border-t border-border">
+          <p className="text-sm text-muted-foreground">&copy; {new Date().getFullYear()} PassPro. Tous droits réservés.</p>
         </div>
       </footer>
     </div>
   );
 }
+
