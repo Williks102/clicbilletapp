@@ -4,7 +4,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Ticket, Search, LogIn, ArrowRight, Calendar, MapPin, Heart, Film, Music, Users as TheatreIcon, Sparkles, CalendarDays, Users, BarChart3 } from "lucide-react"; // Added CalendarDays, Users, BarChart3
+import { Ticket, Search, LogIn, ArrowRight, Calendar, MapPin, Heart, Film, Music, Users as TheatreIcon, Sparkles, CalendarDays, Users, BarChart3 } from "lucide-react"; 
 import Image from "next/image";
 import Link from "next/link";
 import { MOCK_EVENTS, MOCK_CATEGORIES, MOCK_TICKET_TYPES } from "@/lib/mockData";
@@ -17,6 +17,7 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel"
+import FormattedEventDate from "@/components/FormattedEventDate"; // Added import
 
 // Temporary logo component
 const PassProLogo = () => (
@@ -49,8 +50,10 @@ export default function HomePage() {
   ];
 
   const [visibleEvents, setVisibleEvents] = React.useState(3);
+  const [isClient, setIsClient] = React.useState(false);
 
   React.useEffect(() => {
+    setIsClient(true);
     const updateVisibleEvents = () => {
       if (window.innerWidth < 768) {
         setVisibleEvents(1);
@@ -122,7 +125,7 @@ export default function HomePage() {
             <Carousel
               opts={{
                 align: "start",
-                loop: publishedEvents.length > visibleEvents,
+                loop: isClient && publishedEvents.length > visibleEvents, 
               }}
               className="w-full max-w-xs sm:max-w-2xl md:max-w-4xl lg:max-w-6xl mx-auto"
             >
@@ -141,7 +144,7 @@ export default function HomePage() {
                            <CardTitle className="text-xl font-semibold truncate">{event.name}</CardTitle>
                            <div className="flex items-center text-sm text-muted-foreground">
                              <Calendar className="h-4 w-4 mr-2" />
-                             {new Date(event.date).toLocaleDateString('fr-FR', { year: 'numeric', month: '2-digit', day: '2-digit' })} à {new Date(event.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                             <FormattedEventDate date={event.date} />
                            </div>
                            <div className="flex items-center text-sm text-muted-foreground">
                              <MapPin className="h-4 w-4 mr-2" />
@@ -161,7 +164,7 @@ export default function HomePage() {
                   </CarouselItem>
                 ))}
               </CarouselContent>
-              {publishedEvents.length > visibleEvents && (
+              {isClient && publishedEvents.length > visibleEvents && (
                 <>
                   <CarouselPrevious className="absolute left-[-16px] top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/50 border-none sm:left-[-20px]" />
                   <CarouselNext className="absolute right-[-16px] top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/50 border-none sm:right-[-20px]" />
@@ -221,20 +224,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Original Promoter CTA - Keeping for now, to be decided if redundant */}
-      {/* <section className="bg-muted/50 py-12 px-4 text-center mt-8">
-        <div className="container mx-auto">
-          <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">Vous organisez des événements ?</h2>
-          <p className="text-md text-muted-foreground max-w-xl mx-auto mb-6">
-            Rejoignez PassPro Business et bénéficiez d&apos;une solution complète pour la gestion de vos événements.
-          </p>
-          <Button size="lg" className="bg-primary hover:bg-primary/90 text-primary-foreground" asChild>
-            <Link href="/promoter">Découvrir PassPro Business</Link>
-          </Button>
-        </div>
-      </section> */}
-
-
       <footer className="container mx-auto py-8 px-4 md:px-6 border-t mt-auto hidden md:block">
         <div className="flex flex-col md:flex-row justify-between items-center">
           <p className="text-muted-foreground text-sm">&copy; {new Date().getFullYear()} PassPro. Tous droits réservés.</p>
@@ -248,4 +237,3 @@ export default function HomePage() {
     </div>
   );
 }
-
