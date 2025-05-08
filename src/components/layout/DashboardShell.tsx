@@ -20,7 +20,7 @@ import {
   SidebarMenuButton,
   SidebarFooter,
   SidebarInset,
-  useSidebar,
+  // useSidebar, // Removed: DashboardShell should not call this directly
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { MOCK_USERS, USER_MENU_CONFIG, ADMIN_DASHBOARD_CONFIG, PROMOTER_DASHBOARD_CONFIG, BUYER_DASHBOARD_CONFIG } from "@/lib/mockData";
 
 interface DashboardShellProps {
-  // navItems: NavItem[]; // Removed from props
   currentUserRole: 'admin' | 'promoter' | 'buyer';
   children: React.ReactNode;
   pageTitle: string;
@@ -44,7 +43,9 @@ const getCurrentUser = (role: 'admin' | 'promoter' | 'buyer'): User | undefined 
 
 export function DashboardShell({ currentUserRole, children, pageTitle }: DashboardShellProps) {
   const pathname = usePathname();
-  const { open, isMobile } = useSidebar();
+  // const { open, isMobile } = useSidebar(); // Removed: This call was causing the error.
+                                          // SidebarProvider manages its own state or is controlled by props from its parent.
+                                          // DashboardShell *is* the parent that renders SidebarProvider here.
   const currentUser = getCurrentUser(currentUserRole);
 
   let navItems: NavItem[];
@@ -63,7 +64,7 @@ export function DashboardShell({ currentUserRole, children, pageTitle }: Dashboa
   }
 
   return (
-    <SidebarProvider defaultOpen={true} open={open && !isMobile}>
+    <SidebarProvider defaultOpen={true}> {/* Let SidebarProvider manage its state using defaultOpen */}
       <Sidebar variant="inset" collapsible="icon" side="left">
         <SidebarHeader className="p-4">
           <div className="flex items-center justify-between">
