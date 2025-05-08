@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Calendar, MapPin, FileText, ShoppingBag, Ticket } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils'; // Added import for cn
 
 // Simulate fetching orders for the current buyer (e.g., buyer1)
 const getCurrentBuyerId = () => {
