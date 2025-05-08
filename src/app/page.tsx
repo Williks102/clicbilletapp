@@ -1,5 +1,7 @@
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input"; 
 import { ArrowRight, Ticket, Users, Zap } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -21,7 +23,7 @@ export default function HomePage() {
               <Link href="/promoter">For Promoters</Link>
             </Button>
              <Button asChild>
-              <Link href="/admin">Admin Login</Link>
+              <Link href="/login">Login</Link>
             </Button>
           </nav>
         </div>
@@ -35,6 +37,12 @@ export default function HomePage() {
           <p className="text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto mb-10">
             EventConnect streamlines the entire ticketing lifecycle, connecting event organizers directly with attendees in a user-friendly and efficient marketplace.
           </p>
+          
+          {/* Added Search Input */}
+          <div className="my-8">
+            <Input type="search" placeholder="Search for events, artists, or venues..." className="max-w-lg mx-auto h-12 text-base shadow-md" />
+          </div>
+
           <div className="space-x-4">
             <Button size="lg" asChild className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg transition-transform hover:scale-105">
               <Link href="/buyer">
@@ -116,6 +124,7 @@ export default function HomePage() {
         <div className="flex flex-col md:flex-row justify-between items-center">
           <p className="text-muted-foreground">&copy; {new Date().getFullYear()} EventConnect. All rights reserved.</p>
           <div className="flex space-x-4 mt-4 md:mt-0">
+            <Link href="/about" className="text-muted-foreground hover:text-primary">About Us</Link> {/* Added About Us link */}
             <Link href="#" className="text-muted-foreground hover:text-primary">Privacy Policy</Link>
             <Link href="#" className="text-muted-foreground hover:text-primary">Terms of Service</Link>
           </div>
