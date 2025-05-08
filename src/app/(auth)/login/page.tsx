@@ -6,51 +6,74 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Ticket } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation"; // To redirect after login
+import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
+import type { User, UserRole } from "@/lib/types";
+import { MOCK_USERS } from "@/lib/mockData";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { toast } = useToast();
 
-  // Dummy login handler
   const handleLogin = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const emailInput = event.currentTarget.elements.namedItem('email') as HTMLInputElement;
     const email = emailInput?.value;
-    let userRole: 'admin' | 'promoter' | 'buyer' = 'buyer'; // Default role
 
-    if (typeof window !== 'undefined' && email) {
-      const existingUserStr = localStorage.getItem('mockCurrentUser');
-      let emailForStorage = email; // Use the input email for storage
-      
-      if (existingUserStr) {
-        try {
-          const existingUser = JSON.parse(existingUserStr);
-          // If an existing user is in localStorage AND the email being logged in with MATCHES that stored user's email
-          if (existingUser.email === email && existingUser.role) {
-            userRole = existingUser.role; // Prioritize the role already stored for this email
-          } else {
-            // If emails don't match, or stored user has no role, then it's effectively a new login/user for localStorage perspective
-            // Fallback to email heuristic for role determination
-            if (email.includes('admin')) userRole = 'admin';
-            else if (email.includes('promoter')) userRole = 'promoter';
-            // else it remains 'buyer'
-          }
-        } catch (e) {
-          // Error parsing existingUserStr, fallback to email heuristic
-          console.error("Error parsing mockCurrentUser from localStorage", e);
-          if (email.includes('admin')) userRole = 'admin';
-          else if (email.includes('promoter')) userRole = 'promoter';
-        }
-      } else {
-        // No mockCurrentUser in localStorage, so this is the first "login" for the session or a new user
-        // Use email heuristic
-        if (email.includes('admin')) userRole = 'admin';
-        else if (email.includes('promoter')) userRole = 'promoter';
-      }
-      
-      // Set/overwrite mockCurrentUser in localStorage with the determined email and role
-      localStorage.setItem('mockCurrentUser', JSON.stringify({ email: emailForStorage, role: userRole }));
+    if (!email) {
+        toast({ title: "Login Failed", description: "Email is required.", variant: "destructive" });
+        return;
     }
+
+    let usersDB: User[] = [];
+    const dbString = localStorage.getItem('eventConnectUserDB');
+    if (dbString) {
+      try {
+        usersDB = JSON.parse(dbString);
+      } catch (e) { 
+        console.error("Error parsing userDB from localStorage on login", e);
+        // If parsing fails, re-initialize with MOCK_USERS to recover
+        usersDB = [...MOCK_USERS]; 
+        localStorage.setItem('eventConnectUserDB', JSON.stringify(usersDB));
+      }
+    } else {
+      // DB not found, initialize with MOCK_USERS
+      usersDB = [...MOCK_USERS]; // Use a copy
+      localStorage.setItem('eventConnectUserDB', JSON.stringify(usersDB));
+    }
+    
+    let user = usersDB.find(u => u.email === email);
+    let userRole: UserRole;
+
+    if (user) {
+      userRole = user.role;
+    } else {
+      // User not in DB, create them based on email heuristic (mimicking old "login creates user" behavior)
+      // This is not typical for a real login but matches the previous mock's flexibility.
+      // A real app would show "User not found" or "Invalid credentials".
+      if (email.includes('admin@')) userRole = 'admin';
+      else if (email.includes('promoter@')) userRole = 'promoter';
+      else userRole = 'buyer'; // Default to buyer
+
+      const newUser: User = {
+        id: `user_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        email,
+        role: userRole,
+        name: email.split('@')[0], // Simple name derivation
+        avatarUrl: `https://picsum.photos/seed/${encodeURIComponent(email)}/100/100`
+      };
+      usersDB.push(newUser);
+      localStorage.setItem('eventConnectUserDB', JSON.stringify(usersDB));
+      user = newUser; 
+      toast({
+          title: "Account Created",
+          description: `No account found for ${email}. A new ${userRole} account has been created.`,
+          variant: "default"
+      })
+    }
+    
+    localStorage.setItem('eventConnectCurrentUserEmail', email);
+    localStorage.removeItem('mockCurrentUser'); // Clean up old key
     
     // Handle redirectAfterLogin path first
     if (typeof window !== 'undefined') {
@@ -58,16 +81,15 @@ export default function LoginPage() {
         if (redirectPath) {
             localStorage.removeItem('redirectAfterLogin');
             router.push(redirectPath);
-            return; // Exit after redirecting
+            return; 
         }
     }
 
-    // Redirect based on the determined userRole (not directly on email content anymore)
     if (userRole === 'admin') {
       router.push('/admin');
     } else if (userRole === 'promoter') {
       router.push('/promoter');
-    } else { // 'buyer' or any unhandled case
+    } else { 
       router.push('/buyer');
     }
   };
@@ -101,14 +123,6 @@ export default function LoginPage() {
               Sign In
             </Button>
           </form>
-          <div className="mt-6 text-center text-sm text-muted-foreground">
-            {/* Placeholder for OAuth buttons or alternative sign-in methods */}
-            {/* <p className="mb-4">Or sign in with</p>
-            <div className="grid grid-cols-2 gap-4">
-              <Button variant="outline">Provider 1</Button>
-              <Button variant="outline">Provider 2</Button>
-            </div> */}
-          </div>
         </CardContent>
         <CardFooter className="justify-center">
           <p className="text-sm text-muted-foreground">

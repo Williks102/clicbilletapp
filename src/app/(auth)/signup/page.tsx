@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -9,36 +8,75 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Ticket } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react"; // Import useState
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import type { User, UserRole } from "@/lib/types";
+import { MOCK_USERS } from "@/lib/mockData";
 
 export default function SignupPage() {
   const router = useRouter();
-  const [selectedRole, setSelectedRole] = useState<'buyer' | 'promoter'>('buyer'); // State for role
+  const { toast } = useToast();
+  const [selectedRole, setSelectedRole] = useState<UserRole>('buyer');
 
   const handleSignup = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const emailInput = event.currentTarget.elements.namedItem('email') as HTMLInputElement;
+    const fullNameInput = event.currentTarget.elements.namedItem('fullName') as HTMLInputElement;
+    
     const email = emailInput?.value;
+    const name = fullNameInput?.value;
 
-    // In a real app, you'd also get password, full name, etc. and perform validation & user creation.
-    // For this mock, we'll just use email and the selected role.
+    if (!email || !name) {
+        toast({ title: "Signup Failed", description: "Email and Full Name are required.", variant: "destructive" });
+        return;
+    }
 
-    if (email && selectedRole) {
-      // Store the mock user with the selected role in localStorage
-      // This simulates that the user is "created" and "logged in"
-      localStorage.setItem('mockCurrentUser', JSON.stringify({ email, role: selectedRole }));
-
-      // Redirect based on the selected role
-      if (selectedRole === 'promoter') {
-        router.push('/promoter');
-      } else { // Default to buyer dashboard for 'buyer' role
-        router.push('/buyer');
+    let usersDB: User[] = [];
+    const dbString = localStorage.getItem('eventConnectUserDB');
+    if (dbString) {
+      try {
+        usersDB = JSON.parse(dbString);
+      } catch (e) { 
+        console.error("Error parsing userDB from localStorage on signup", e);
+        // If parsing fails, re-initialize with MOCK_USERS to recover, then try to merge/add new user
+        usersDB = [...MOCK_USERS]; 
       }
     } else {
-      // This case should ideally not be hit if email is required and role has a default
-      console.error("Email or role was not available for signup.");
-      // Fallback to login page or show an error toast
-      router.push('/login'); 
+      // DB not found, initialize with MOCK_USERS
+      usersDB = [...MOCK_USERS]; // Use a copy
+    }
+
+    const existingUser = usersDB.find(user => user.email === email);
+    if (existingUser) {
+      toast({ title: "Signup Failed", description: "User with this email already exists. Please login.", variant: "destructive" });
+      router.push('/login');
+      return;
+    }
+
+    const newUser: User = {
+      id: `user_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`, // More unique ID
+      email,
+      role: selectedRole,
+      name: name,
+      avatarUrl: `https://picsum.photos/seed/${encodeURIComponent(email)}/100/100` // Ensure email is encoded for URL
+    };
+
+    usersDB.push(newUser);
+    localStorage.setItem('eventConnectUserDB', JSON.stringify(usersDB));
+    localStorage.setItem('eventConnectCurrentUserEmail', email);
+    localStorage.removeItem('mockCurrentUser'); // Clean up old key
+
+    toast({
+        title: "Signup Successful!",
+        description: `Welcome, ${name}! Your account as a ${selectedRole} has been created.`,
+    });
+
+    if (selectedRole === 'promoter') {
+      router.push('/promoter');
+    } else if (selectedRole === 'admin') { // Though admin signup isn't typical via UI
+      router.push('/admin');
+    } else { 
+      router.push('/buyer');
     }
   };
 
@@ -73,10 +111,9 @@ export default function SignupPage() {
             <div className="space-y-2">
               <Label htmlFor="role">I am a...</Label>
               <Select 
-                name="role" // name attribute can be useful for non-JS form submissions or other libraries
+                name="role"
                 value={selectedRole} 
-                onValueChange={(value: 'buyer' | 'promoter') => setSelectedRole(value)}
-                // `required` on Select itself is not standard, rely on form validation or initial state
+                onValueChange={(value: string) => setSelectedRole(value as UserRole)}
               >
                 <SelectTrigger id="role">
                   <SelectValue placeholder="Select your role" />
@@ -84,6 +121,7 @@ export default function SignupPage() {
                 <SelectContent>
                   <SelectItem value="buyer">Ticket Buyer</SelectItem>
                   <SelectItem value="promoter">Event Promoter</SelectItem>
+                  {/* Admin role typically not selectable on public signup */}
                 </SelectContent>
               </Select>
             </div>

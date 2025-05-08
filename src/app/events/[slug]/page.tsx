@@ -24,11 +24,13 @@ export default function EventDetailPage() {
   const [isUserLoggedIn, setIsUserLoggedIn] = React.useState(false);
 
   React.useEffect(() => {
-    // Mock check: see if a dummy user is in localStorage
     if (typeof window !== 'undefined') {
-      const mockUser = localStorage.getItem('mockCurrentUser');
-      if (mockUser) {
+      const currentUserEmail = localStorage.getItem('eventConnectCurrentUserEmail');
+      if (currentUserEmail) {
+        // Optionally verify this email exists in eventConnectUserDB for more robustness
         setIsUserLoggedIn(true);
+      } else {
+        setIsUserLoggedIn(false);
       }
     }
   }, []);
@@ -138,7 +140,7 @@ export default function EventDetailPage() {
       localStorage.setItem('eventCheckoutCart', JSON.stringify(checkoutData));
       
       if (!isUserLoggedIn) {
-        localStorage.setItem('redirectAfterLogin', pathname);
+        localStorage.setItem('redirectAfterLogin', pathname); // Store current path to redirect after login
         toast({
             title: "Login Required",
             description: "Please log in or create an account to purchase tickets.",
