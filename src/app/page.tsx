@@ -18,6 +18,7 @@ import {
   CarouselPrevious,
 } from "@/components/ui/carousel"
 import FormattedEventDate from "@/components/FormattedEventDate";
+import { useState, useEffect } from 'react'; // Added useState and useEffect
 
 // Temporary logo component
 const PassProLogo = ({ size = "default" }: { size?: "default" | "large" | "small"}) => {
@@ -79,6 +80,18 @@ export default function HomePage() {
 
   const [visibleEvents, setVisibleEvents] = React.useState(3);
   const [isClient, setIsClient] = React.useState(false);
+  const [eventPrices, setEventPrices] = useState<Record<string, number>>({});
+
+
+  useEffect(() => {
+    const newPrices: Record<string, number> = {};
+    publishedEvents.forEach(event => {
+      // Generate price only on client-side after mount
+      newPrices[event.id] = (Math.floor(Math.random() * 20) + 5) * 1000;
+    });
+    setEventPrices(newPrices);
+  }, []); // Empty dependency array: run once on mount (client-side)
+
 
   React.useEffect(() => {
     setIsClient(true);
@@ -179,9 +192,12 @@ export default function HomePage() {
                              {event.location}
                            </div>
                            <p className="text-lg font-bold text-primary pt-1">
-                             {/* Placeholder for price, assuming MOCK_TICKET_TYPES might be complex to fetch here simply */}
-                             À partir de {(Math.floor(Math.random() * 20) + 5) * 1000} FCFA
-                           </p>
+                              {eventPrices[event.id] ? (
+                                `À partir de ${eventPrices[event.id]} FCFA`
+                              ) : (
+                                'Chargement...' // Placeholder until client-side price is set
+                              )}
+                            </p>
                          </CardContent>
                          <CardFooter className="p-4">
                            <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" asChild>
@@ -323,4 +339,3 @@ export default function HomePage() {
     </div>
   );
 }
-
