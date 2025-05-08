@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -8,15 +9,37 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Ticket } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react"; // Import useState
 
 export default function SignupPage() {
   const router = useRouter();
+  const [selectedRole, setSelectedRole] = useState<'buyer' | 'promoter'>('buyer'); // State for role
 
   const handleSignup = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // In a real app, handle user registration.
-    // For this mock, redirect to login.
-    router.push('/login');
+    const emailInput = event.currentTarget.elements.namedItem('email') as HTMLInputElement;
+    const email = emailInput?.value;
+
+    // In a real app, you'd also get password, full name, etc. and perform validation & user creation.
+    // For this mock, we'll just use email and the selected role.
+
+    if (email && selectedRole) {
+      // Store the mock user with the selected role in localStorage
+      // This simulates that the user is "created" and "logged in"
+      localStorage.setItem('mockCurrentUser', JSON.stringify({ email, role: selectedRole }));
+
+      // Redirect based on the selected role
+      if (selectedRole === 'promoter') {
+        router.push('/promoter');
+      } else { // Default to buyer dashboard for 'buyer' role
+        router.push('/buyer');
+      }
+    } else {
+      // This case should ideally not be hit if email is required and role has a default
+      console.error("Email or role was not available for signup.");
+      // Fallback to login page or show an error toast
+      router.push('/login'); 
+    }
   };
 
   return (
@@ -49,7 +72,12 @@ export default function SignupPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="role">I am a...</Label>
-              <Select name="role" defaultValue="buyer">
+              <Select 
+                name="role" // name attribute can be useful for non-JS form submissions or other libraries
+                value={selectedRole} 
+                onValueChange={(value: 'buyer' | 'promoter') => setSelectedRole(value)}
+                // `required` on Select itself is not standard, rely on form validation or initial state
+              >
                 <SelectTrigger id="role">
                   <SelectValue placeholder="Select your role" />
                 </SelectTrigger>
