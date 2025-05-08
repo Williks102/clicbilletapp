@@ -8,7 +8,7 @@ import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Edit, Loader2, MapPin, Ticket, Users, ArrowLeft, DollarSign, BarChart3, QrCode } from "lucide-react";
+import { Calendar, Edit, Loader2, MapPin, Ticket, Users, ArrowLeft, DollarSign, BarChart3, QrCode, Settings2 } from "lucide-react";
 import { useToast } from '@/hooks/use-toast';
 import {
   Table,
@@ -205,8 +205,10 @@ export default function PromoterEventDetailsPage() {
           )}
         </CardContent>
         <CardFooter>
-            <Button variant="secondary">
-                Manage Ticket Types
+            <Button variant="secondary" asChild>
+                <Link href={`/promoter/events/${event.slug || event.id}/tickets`}>
+                    <Settings2 className="mr-2 h-4 w-4" /> Manage Ticket Types
+                </Link>
             </Button>
         </CardFooter>
       </Card>
