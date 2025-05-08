@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from 'react';
@@ -26,7 +27,7 @@ import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { MOCK_CATEGORIES } from "@/lib/mockData";
 import { cn } from "@/lib/utils";
-import type { Event } from '@/lib/types'; // Import Event type for defaultValues consistency
+import type { Event } from '@/lib/types';
 import Image from 'next/image';
 
 
@@ -36,7 +37,22 @@ export const eventFormSchema = z.object({
   location: z.string().min(3, { message: "Location must be at least 3 characters." }),
   description: z.string().min(10, { message: "Description must be at least 10 characters." }),
   category: z.string({ required_error: "Category is required." }).min(1, { message: "Category is required." }),
-  imageUrl: z.string().url({ message: "Please enter a valid image URL." }),
+  imageUrl: z.string().refine(
+    (val) => {
+      if (!val || val === "") return true; // Optional field, empty string is allowed
+      if (val.startsWith("data:image/")) { // Check for data URI
+        return true;
+      }
+      // Check for valid URL
+      try {
+        new URL(val);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Please enter a valid image URL or upload an image file." }
+  ).optional().or(z.literal("")), // Allow undefined or empty string
   isPublished: z.boolean().default(false),
   slug: z.string().min(3, { message: "Slug must be at least 3 characters." })
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: "Slug must be lowercase alphanumeric with hyphens, e.g., 'my-event-slug'." }),
@@ -46,7 +62,7 @@ export type EventFormValues = z.infer<typeof eventFormSchema>;
 
 interface EventFormProps {
   onSubmit: (values: EventFormValues) => Promise<void>;
-  defaultValues?: Partial<Event>; // Use Event type here for broader compatibility
+  defaultValues?: Partial<Event>;
   isEditing?: boolean;
   isLoading?: boolean;
 }
@@ -66,22 +82,56 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
     },
   });
 
-  const [imagePreview, setImagePreview] = React.useState<string | null>(defaultValues?.imageUrl || null);
+  const [imagePreview, setImagePreview] = React.useState<string | null>(null);
+  const [uploadedFileName, setUploadedFileName] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (defaultValues?.imageUrl) {
-      setImagePreview(defaultValues.imageUrl);
+    const initialImageUrl = defaultValues?.imageUrl;
+    if (initialImageUrl) {
+      setImagePreview(initialImageUrl);
+      if (initialImageUrl.startsWith("data:image/")) {
+        setUploadedFileName("Previously uploaded image");
+      } else {
+        setUploadedFileName(null);
+      }
+    } else {
+      setImagePreview(null);
+      setUploadedFileName(null);
     }
   }, [defaultValues?.imageUrl]);
 
-  const handleImageUrlChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const url = event.target.value;
-    form.setValue("imageUrl", url); // Update form state
-    if (z.string().url().safeParse(url).success) {
-      setImagePreview(url);
-    } else {
-      setImagePreview(null);
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith("image/")) {
+        form.setError("imageUrl", { type: "manual", message: "Please select an image file (PNG, JPG, GIF, WebP)." });
+        // Keep existing preview on error, or clear if desired: setImagePreview(null);
+        setUploadedFileName(null);
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        form.setError("imageUrl", { type: "manual", message: "Image size should be less than 5MB." });
+        setUploadedFileName(null);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUri = reader.result as string;
+        form.setValue("imageUrl", dataUri, { shouldValidate: true });
+        setImagePreview(dataUri);
+        setUploadedFileName(file.name);
+        form.clearErrors("imageUrl");
+      };
+      reader.onerror = () => {
+        form.setError("imageUrl", { type: "manual", message: "Failed to read file." });
+        setUploadedFileName(null);
+      }
+      reader.readAsDataURL(file);
     }
+    // If no file is selected (e.g., user cancels file dialog), existing imageUrl (if any) remains.
+    // To clear, user would need a separate "clear" button or re-upload.
   };
 
 
@@ -132,7 +182,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
               name="date"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
-                  <FormLabel>Event Date</FormLabel>
+                  <FormLabel>Event Date & Time</FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>
                       <FormControl>
@@ -144,9 +194,9 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                           )}
                         >
                           {field.value ? (
-                            format(field.value, "PPP")
+                            format(field.value, "PPP p") // Added time format 'p'
                           ) : (
-                            <span>Pick a date</span>
+                            <span>Pick a date and time</span>
                           )}
                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                         </Button>
@@ -158,10 +208,24 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                         selected={field.value}
                         onSelect={field.onChange}
                         disabled={(date) =>
-                          date < new Date(new Date().setHours(0,0,0,0)) // Disable past dates
+                          date < new Date(new Date().setHours(0,0,0,0)) 
                         }
                         initialFocus
                       />
+                       {/* Basic time picker - for more advanced, use a dedicated library */}
+                      <div className="p-2 border-t">
+                        <Input
+                          type="time"
+                          defaultValue={field.value ? format(field.value, "HH:mm") : "12:00"}
+                          onChange={(e) => {
+                            const time = e.target.value;
+                            const [hours, minutes] = time.split(':').map(Number);
+                            const newDate = new Date(field.value || new Date());
+                            newDate.setHours(hours, minutes);
+                            field.onChange(newDate);
+                          }}
+                        />
+                      </div>
                     </PopoverContent>
                   </Popover>
                   <FormMessage />
@@ -230,19 +294,39 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
             <FormField
               control={form.control}
               name="imageUrl"
-              render={({ field }) => ( // Destructure field here but use custom onChange
+              render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Image URL</FormLabel>
+                  <FormLabel>Event Image</FormLabel>
+                  <FormDescription>
+                    Upload an image file (PNG, JPG, GIF, WebP - max 5MB).
+                    {isEditing && defaultValues?.imageUrl && !defaultValues.imageUrl.startsWith("data:image/") && !uploadedFileName && (
+                      <span className="block mt-1">Current image is from URL: <a href={defaultValues.imageUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">{defaultValues.imageUrl.substring(0,30)}...</a></span>
+                    )}
+                  </FormDescription>
                   <FormControl>
-                    <Input 
-                      placeholder="https://example.com/your-event-image.jpg" 
-                      {...field} 
-                      onChange={handleImageUrlChange} // Use custom handler
-                      value={field.value} // Ensure field.value is used
+                    <Input
+                      id="imageFile"
+                      type="file"
+                      accept="image/png, image/jpeg, image/gif, image/webp"
+                      onChange={(e) => {
+                        handleFileChange(e);
+                        // RHF's field.onChange is implicitly handled by form.setValue in handleFileChange
+                      }}
+                      className="block w-full text-sm text-muted-foreground
+                        file:mr-4 file:py-2 file:px-4
+                        file:rounded-full file:border-0
+                        file:text-sm file:font-semibold
+                        file:bg-primary/10 file:text-primary
+                        hover:file:bg-primary/20"
                     />
                   </FormControl>
+                  {uploadedFileName && (
+                    <FormDescription className="mt-1 text-green-600">
+                      Selected file: {uploadedFileName}
+                    </FormDescription>
+                  )}
                   {imagePreview && (
-                    <div className="mt-2 relative w-full aspect-video rounded-md overflow-hidden border">
+                    <div className="mt-4 relative w-full aspect-[16/9] rounded-md overflow-hidden border"> {/* Common aspect ratio */}
                        <Image src={imagePreview} alt="Event image preview" layout="fill" objectFit="cover" data-ai-hint="event poster" />
                     </div>
                   )}
@@ -290,3 +374,5 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
     </Card>
   );
 }
+
+    
