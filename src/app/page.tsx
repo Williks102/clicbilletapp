@@ -80,17 +80,17 @@ export default function HomePage() {
 
   const [visibleEvents, setVisibleEvents] = React.useState(3);
   const [isClient, setIsClient] = React.useState(false);
-  const [eventPrices, setEventPrices] = useState<Record<string, number>>({});
+  const [eventPrices, setEventPrices] = useState<Record<string, number | null>>({});
 
 
   useEffect(() => {
+    // Price generation moved to client-side only
     const newPrices: Record<string, number> = {};
     publishedEvents.forEach(event => {
-      // Generate price only on client-side after mount
       newPrices[event.id] = (Math.floor(Math.random() * 20) + 5) * 1000;
     });
     setEventPrices(newPrices);
-  }, []); // Empty dependency array: run once on mount (client-side)
+  }, []); // Empty dependency array ensures this runs once on mount (client-side)
 
 
   React.useEffect(() => {
@@ -192,10 +192,10 @@ export default function HomePage() {
                              {event.location}
                            </div>
                            <p className="text-lg font-bold text-primary pt-1">
-                              {eventPrices[event.id] ? (
+                              {eventPrices[event.id] !== null && eventPrices[event.id] !== undefined ? (
                                 `À partir de ${eventPrices[event.id]} FCFA`
                               ) : (
-                                'Chargement...' // Placeholder until client-side price is set
+                                'Prix non disponible' // Or "Loading price..." if you prefer
                               )}
                             </p>
                          </CardContent>
@@ -339,3 +339,4 @@ export default function HomePage() {
     </div>
   );
 }
+
