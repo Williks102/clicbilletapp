@@ -1,12 +1,13 @@
+
 "use client"; 
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Ticket, Search, LogIn, ArrowRight, Calendar, MapPin, Heart, Film, Music, Users as TheatreIcon, Sparkles } from "lucide-react"; // Using Users for Spectacle, Sparkles for Cinema as placeholders
+import { Ticket, Search, LogIn, ArrowRight, Calendar, MapPin, Heart, Film, Music, Users as TheatreIcon, Sparkles, CalendarDays, Users, BarChart3 } from "lucide-react"; // Added CalendarDays, Users, BarChart3
 import Image from "next/image";
 import Link from "next/link";
-import { MOCK_EVENTS, MOCK_CATEGORIES, MOCK_TICKET_TYPES } from "@/lib/mockData"; // Added MOCK_TICKET_TYPES import
+import { MOCK_EVENTS, MOCK_CATEGORIES, MOCK_TICKET_TYPES } from "@/lib/mockData";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -42,26 +43,25 @@ const categoryIcons = {
 export default function HomePage() {
   const publishedEvents = MOCK_EVENTS.filter(event => event.isPublished);
   
-  // Map MOCK_CATEGORIES to include "Tous" and icons.
   const displayCategories = [
     { id: 'all', name: 'Tous', icon: null }, 
     ...MOCK_CATEGORIES.map(c => ({ ...c, icon: categoryIcons[c.name as keyof typeof categoryIcons] || Ticket}))
   ];
 
-  const [visibleEvents, setVisibleEvents] = React.useState(3); // Default for larger screens
+  const [visibleEvents, setVisibleEvents] = React.useState(3);
 
   React.useEffect(() => {
     const updateVisibleEvents = () => {
-      if (window.innerWidth < 768) { // Tailwind 'md' breakpoint
+      if (window.innerWidth < 768) {
         setVisibleEvents(1);
-      } else if (window.innerWidth < 1024) { // Tailwind 'lg' breakpoint
+      } else if (window.innerWidth < 1024) {
         setVisibleEvents(2);
       } else {
         setVisibleEvents(3);
       }
     };
 
-    updateVisibleEvents(); // Set initial value
+    updateVisibleEvents();
     window.addEventListener('resize', updateVisibleEvents);
     return () => window.removeEventListener('resize', updateVisibleEvents);
   }, []);
@@ -69,7 +69,6 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
-      {/* Header Part (Logo and Login Button) */}
       <header className="p-4 flex justify-between items-center bg-card shadow-sm sticky top-0 z-50 md:px-8">
         <Link href="/">
           <PassProLogo />
@@ -91,7 +90,6 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Categories Bar */}
       <section className="py-4 px-4 md:container md:mx-auto relative z-10 border-b">
         <div className="flex space-x-2 overflow-x-auto pb-2">
           {displayCategories.map((category, index) => (
@@ -111,7 +109,6 @@ export default function HomePage() {
         </div>
       </section>
       
-      {/* Hero Section (Orange/Red Gradient) - simplified and moved event slider here */}
       <section className="bg-gradient-to-br from-primary via-orange-500 to-red-600 text-white p-6 pt-8 pb-12">
         <div className="container mx-auto text-left md:text-center mb-8">
           <h1 className="text-3xl md:text-4xl font-bold mb-2">
@@ -178,9 +175,54 @@ export default function HomePage() {
           )}
       </section>
 
+      {/* Promoter CTA - "Vous organisez des événements ?" section */}
+      <section className="bg-card py-12 px-4 text-center mt-0 shadow-lg rounded-lg md:mx-auto md:max-w-5xl md:my-12">
+        <div className="container mx-auto">
+          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
+            Vous organisez des événements ?
+          </h2>
+          <p className="text-md text-muted-foreground max-w-2xl mx-auto mb-10">
+            Rejoignez PassPro Business et bénéficiez d&apos;une solution complète pour la gestion de vos événements.
+          </p>
+          
+          <div className="grid md:grid-cols-3 gap-8 mb-10 text-left">
+            <div className="flex flex-col items-center md:items-start">
+              <CalendarDays className="h-10 w-10 text-primary mb-3" />
+              <h3 className="text-xl font-semibold text-foreground mb-1">Gestion simplifiée</h3>
+              <p className="text-muted-foreground text-center md:text-left">
+                Gérez vos événements et vos billets en quelques clics.
+              </p>
+            </div>
+            <div className="flex flex-col items-center md:items-start">
+              <Users className="h-10 w-10 text-primary mb-3" />
+              <h3 className="text-xl font-semibold text-foreground mb-1">Large audience</h3>
+              <p className="text-muted-foreground text-center md:text-left">
+                Touchez des milliers de participants potentiels.
+              </p>
+            </div>
+            <div className="flex flex-col items-center md:items-start">
+              <BarChart3 className="h-10 w-10 text-primary mb-3" />
+              <h3 className="text-xl font-semibold text-foreground mb-1">Analyses détaillées</h3>
+              <p className="text-muted-foreground text-center md:text-left">
+                Suivez vos ventes en temps réel.
+              </p>
+            </div>
+          </div>
 
-      {/* Promoter CTA */}
-      <section className="bg-muted/50 py-12 px-4 text-center mt-8">
+          <Button 
+            size="lg" 
+            className="bg-gradient-to-r from-orange-500 to-primary hover:from-orange-600 hover:to-primary/90 text-primary-foreground text-lg py-3 px-8 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 transform hover:scale-105"
+            asChild
+          >
+            <Link href="/promoter">
+              Devenir promoteur <ArrowRight className="ml-2 h-5 w-5" />
+            </Link>
+          </Button>
+        </div>
+      </section>
+
+      {/* Original Promoter CTA - Keeping for now, to be decided if redundant */}
+      {/* <section className="bg-muted/50 py-12 px-4 text-center mt-8">
         <div className="container mx-auto">
           <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">Vous organisez des événements ?</h2>
           <p className="text-md text-muted-foreground max-w-xl mx-auto mb-6">
@@ -190,9 +232,9 @@ export default function HomePage() {
             <Link href="/promoter">Découvrir PassPro Business</Link>
           </Button>
         </div>
-      </section>
+      </section> */}
 
-      {/* Footer (simple for desktop, bottom nav handles mobile) */}
+
       <footer className="container mx-auto py-8 px-4 md:px-6 border-t mt-auto hidden md:block">
         <div className="flex flex-col md:flex-row justify-between items-center">
           <p className="text-muted-foreground text-sm">&copy; {new Date().getFullYear()} PassPro. Tous droits réservés.</p>
@@ -206,3 +248,4 @@ export default function HomePage() {
     </div>
   );
 }
+
