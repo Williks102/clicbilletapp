@@ -107,12 +107,12 @@ export default function AdminOverviewPage() {
               <span className="ml-auto text-xs text-muted-foreground">2 min ago</span>
             </li>
             <li className="flex items-center gap-3 p-3 bg-secondary/50 rounded-md">
-              <PlusCircle className="h-5 w-5 text-primary"/>
+              <PlusCircle className="h-5 w-5 text-accent"/>
               <p className="text-sm"><span className="font-semibold">New event created:</span> "Charity Gala Dinner"</p>
               <span className="ml-auto text-xs text-muted-foreground">15 min ago</span>
             </li>
             <li className="flex items-center gap-3 p-3 bg-secondary/50 rounded-md">
-              <Edit className="h-5 w-5 text-orange-500"/>
+              <Edit className="h-5 w-5 text-destructive"/>
               <p className="text-sm"><span className="font-semibold">Event updated:</span> "Summer Music Fest" details changed.</p>
               <span className="ml-auto text-xs text-muted-foreground">1 hour ago</span>
             </li>

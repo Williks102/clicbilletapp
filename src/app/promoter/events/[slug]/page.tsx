@@ -1,6 +1,6 @@
 "use client";
 
-import type * as React from 'react';
+import * as React from 'react'; // Changed from type-only import
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -116,7 +116,7 @@ export default function PromoterEventDetailsPage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
           <div className="absolute bottom-0 left-0 p-6 md:p-8">
             <CardTitle className="text-3xl md:text-4xl font-bold text-primary-foreground mb-2">{event.name}</CardTitle>
-            <Badge variant={event.isPublished ? "default" : "secondary"} className={event.isPublished ? "bg-green-500 hover:bg-green-600 text-white" : ""}>
+            <Badge variant={event.isPublished ? "default" : "secondary"} className={event.isPublished ? "bg-accent text-accent-foreground" : ""}>
               {event.isPublished ? "Published" : "Draft"}
             </Badge>
           </div>

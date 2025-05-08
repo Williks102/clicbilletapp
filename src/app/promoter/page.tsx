@@ -4,6 +4,8 @@ import { BarChart3, CalendarDays, PlusCircle, ScanLine, Users, Ticket as TicketI
 import Link from "next/link";
 import Image from "next/image";
 import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData"; // Assuming promoter1 is the current user
+import { Badge } from "@/components/ui/badge";
+
 
 const promoterId = 'promoter1'; // Hardcoded for now
 const promoterEvents = MOCK_EVENTS.filter(event => event.promoterId === promoterId);
@@ -83,9 +85,9 @@ export default function PromoterOverviewPage() {
                     <div className="flex-1">
                       <h3 className="font-semibold text-foreground">{event.name}</h3>
                       <p className="text-sm text-muted-foreground">{new Date(event.date).toLocaleDateString()} - {event.location}</p>
-                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${event.isPublished ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                      <Badge variant={event.isPublished ? "default" : "secondary"} className={event.isPublished ? "bg-accent text-accent-foreground" : "bg-secondary text-secondary-foreground"}>
                         {event.isPublished ? 'Published' : 'Draft'}
-                      </span>
+                      </Badge>
                     </div>
                     <Button variant="outline" size="sm" asChild>
                       <Link href={`/promoter/events/${event.slug || event.id}`}>Manage</Link>
