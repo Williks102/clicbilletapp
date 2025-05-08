@@ -1,132 +1,136 @@
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input"; 
-import { ArrowRight, Ticket, Users, Zap } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Ticket, Search, LogIn, ArrowRight, Calendar, MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { MOCK_EVENTS, MOCK_CATEGORIES } from "@/lib/mockData";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 
 export default function HomePage() {
+  const publishedEvents = MOCK_EVENTS.filter(event => event.isPublished);
+
   return (
     <div className="flex flex-col min-h-screen bg-gradient-to-br from-background to-secondary/30">
-      <header className="container mx-auto py-6 px-4 md:px-6">
-        <div className="flex justify-between items-center">
+      <header className="container mx-auto py-6 px-4 md:px-6 border-b shadow-sm">
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+          {/* Logo */}
           <Link href="/" className="flex items-center gap-2">
             <Ticket className="h-8 w-8 text-primary" />
-            <h1 className="text-3xl font-bold text-foreground">EventConnect</h1>
+            <h1 className="text-3xl font-bold text-foreground shrink-0">EventConnect</h1>
           </Link>
-          <nav className="space-x-2 sm:space-x-4">
-            <Button variant="ghost" asChild>
-              <Link href="/buyer">Discover Events</Link>
+
+          {/* Search Bar and Login Button */}
+          <div className="flex items-center gap-3 w-full sm:w-auto sm:max-w-md md:max-w-lg">
+            <div className="relative flex-grow">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search events..."
+                className="pl-10 h-11 w-full rounded-md shadow-sm"
+              />
+            </div>
+            <Button asChild size="md" className="shrink-0">
+              <Link href="/login" className="flex items-center">
+                <LogIn className="mr-2 h-5 w-5" /> Login
+              </Link>
             </Button>
-            <Button variant="outline" asChild>
-              <Link href="/promoter">For Promoters</Link>
-            </Button>
-             <Button asChild>
-              <Link href="/login">Login</Link>
-            </Button>
-          </nav>
+          </div>
         </div>
       </header>
 
-      <main className="flex-grow">
-        <section className="container mx-auto py-12 px-4 md:px-6 md:py-24 text-center">
-          <h2 className="text-4xl md:text-6xl font-extrabold text-foreground mb-6 leading-tight">
-            The <span className="text-primary">Future</span> of Event Ticketing
-          </h2>
-          <p className="text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto mb-10">
-            EventConnect streamlines the entire ticketing lifecycle, connecting event organizers directly with attendees in a user-friendly and efficient marketplace.
-          </p>
-          
-          {/* Added Search Input */}
-          <div className="my-8">
-            <Input type="search" placeholder="Search for events, artists, or venues..." className="max-w-lg mx-auto h-12 text-base shadow-md" />
-          </div>
-
-          <div className="space-x-4">
-            <Button size="lg" asChild className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg transition-transform hover:scale-105">
-              <Link href="/buyer">
-                Find Your Next Event <ArrowRight className="ml-2 h-5 w-5" />
-              </Link>
-            </Button>
-            <Button size="lg" variant="secondary" asChild className="shadow-lg transition-transform hover:scale-105">
-              <Link href="/promoter/events/create">
-                Create an Event
-              </Link>
-            </Button>
+      <main className="flex-grow container mx-auto py-8 px-4 md:px-6 space-y-12">
+        {/* Categories Bar */}
+        <section>
+          <h2 className="text-2xl font-semibold mb-4 text-foreground">Browse by Category</h2>
+          <div className="flex flex-wrap gap-3">
+            {MOCK_CATEGORIES.map((category) => (
+              <Button variant="outline" key={category.id} asChild className="shadow-sm hover:shadow-md transition-shadow">
+                <Link href={`/buyer?category=${category.id}`}>
+                  {category.icon && <category.icon className="mr-2 h-5 w-5 text-primary" />}
+                  {category.name}
+                </Link>
+              </Button>
+            ))}
           </div>
         </section>
 
-        <section className="py-16 md:py-24 bg-background/70">
-          <div className="container mx-auto px-4 md:px-6">
-            <h3 className="text-3xl font-bold text-center text-foreground mb-12">Why Choose EventConnect?</h3>
-            <div className="grid md:grid-cols-3 gap-8">
-              <Card className="shadow-xl hover:shadow-2xl transition-shadow duration-300">
-                <CardHeader className="items-center text-center">
-                  <div className="p-4 bg-primary/10 rounded-full mb-4">
-                    <Ticket className="h-10 w-10 text-primary" />
-                  </div>
-                  <CardTitle className="text-2xl">Seamless Ticketing</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground text-center">
-                    Easily discover, purchase, and manage your event tickets all in one place. Secure and reliable.
-                  </p>
-                </CardContent>
-              </Card>
-              <Card className="shadow-xl hover:shadow-2xl transition-shadow duration-300">
-                <CardHeader className="items-center text-center">
-                  <div className="p-4 bg-accent/10 rounded-full mb-4">
-                     <Users className="h-10 w-10 text-accent" />
-                  </div>
-                  <CardTitle className="text-2xl">Empowering Promoters</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground text-center">
-                    Create, manage, and sell tickets for your events with powerful tools and analytics.
-                  </p>
-                </CardContent>
-              </Card>
-              <Card className="shadow-xl hover:shadow-2xl transition-shadow duration-300">
-                <CardHeader className="items-center text-center">
-                  <div className="p-4 bg-primary/10 rounded-full mb-4">
-                    <Zap className="h-10 w-10 text-primary" />
-                  </div>
-                  <CardTitle className="text-2xl">Modern Platform</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground text-center">
-                    A beautifully designed, responsive experience for both buyers and organizers.
-                  </p>
-                </CardContent>
-              </Card>
+        {/* Events Slider */}
+        <section className="relative"> {/* Added relative for positioning carousel buttons */}
+          <h2 className="text-2xl font-semibold mb-6 text-foreground">Upcoming Events</h2>
+          {publishedEvents.length > 0 ? (
+            <Carousel
+              opts={{
+                align: "start",
+                loop: publishedEvents.length > (typeof window !== 'undefined' && window.innerWidth < 768 ? 1 : (window.innerWidth < 1024 ? 2 : 3)), // Adjust loop condition based on visible items
+              }}
+              className="w-full"
+            >
+              <CarouselContent className="-ml-4">
+                {publishedEvents.map((event) => (
+                  <CarouselItem key={event.id} className="pl-4 md:basis-1/2 lg:basis-1/3">
+                    <Card className="flex flex-col h-full overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 rounded-lg">
+                      <div className="relative aspect-video">
+                        <Image
+                          src={event.imageUrl}
+                          alt={event.name}
+                          layout="fill"
+                          objectFit="cover"
+                          data-ai-hint="event poster"
+                          className="rounded-t-lg"
+                        />
+                        <Badge variant="secondary" className="absolute top-3 right-3 bg-background/80 text-foreground px-2 py-1 text-xs">{event.category}</Badge>
+                      </div>
+                      <CardHeader className="flex-grow pb-3 pt-4 px-4">
+                        <CardTitle className="text-lg font-semibold mb-1 line-clamp-2 h-[3em]">{event.name}</CardTitle>
+                        <div className="flex items-center text-xs text-muted-foreground mb-1">
+                          <Calendar className="h-4 w-4 mr-1.5" />
+                          {new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                        </div>
+                        <div className="flex items-center text-xs text-muted-foreground">
+                          <MapPin className="h-4 w-4 mr-1.5" />
+                          {event.location}
+                        </div>
+                      </CardHeader>
+                      <CardFooter className="border-t pt-3 pb-4 px-4">
+                        <Button asChild size="sm" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
+                          <Link href={`/events/${event.slug || event.id}`}>
+                            View Details <ArrowRight className="ml-1.5 h-4 w-4" />
+                          </Link>
+                        </Button>
+                      </CardFooter>
+                    </Card>
+                  </CarouselItem>
+                ))}
+              </CarouselContent>
+              <CarouselPrevious className="absolute left-[-12px] sm:left-[-16px] md:left-[-20px] top-1/2 -translate-y-1/2 z-10 h-10 w-10 bg-background/80 hover:bg-background border-primary text-primary disabled:opacity-30" />
+              <CarouselNext className="absolute right-[-12px] sm:right-[-16px] md:right-[-20px] top-1/2 -translate-y-1/2 z-10 h-10 w-10 bg-background/80 hover:bg-background border-primary text-primary disabled:opacity-30" />
+            </Carousel>
+          ) : (
+            <div className="text-center py-10 text-muted-foreground">
+              <p className="text-lg">No upcoming events at the moment.</p>
+              <p>Check back soon!</p>
             </div>
-          </div>
-        </section>
-        
-        <section className="container mx-auto py-12 px-4 md:px-6 md:py-24 text-center">
-            <div className="relative aspect-video max-w-4xl mx-auto rounded-xl overflow-hidden shadow-2xl">
-                <Image 
-                    src="https://picsum.photos/seed/eventconnect-hero/1200/675" 
-                    alt="EventConnect Platform Showcase"
-                    layout="fill"
-                    objectFit="cover"
-                    data-ai-hint="event concert crowd"
-                />
-                <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                     <h4 className="text-4xl font-bold text-white drop-shadow-md">Experience Events Like Never Before</h4>
-                </div>
-            </div>
+          )}
         </section>
       </main>
 
-      <footer className="container mx-auto py-8 px-4 md:px-6 border-t">
+      {/* Footer */}
+      <footer className="container mx-auto py-8 px-4 md:px-6 border-t mt-12">
         <div className="flex flex-col md:flex-row justify-between items-center">
-          <p className="text-muted-foreground">&copy; {new Date().getFullYear()} EventConnect. All rights reserved.</p>
+          <p className="text-muted-foreground text-sm">&copy; {new Date().getFullYear()} EventConnect. All rights reserved.</p>
           <div className="flex space-x-4 mt-4 md:mt-0">
-            <Link href="/about" className="text-muted-foreground hover:text-primary">About Us</Link> {/* Added About Us link */}
-            <Link href="#" className="text-muted-foreground hover:text-primary">Privacy Policy</Link>
-            <Link href="#" className="text-muted-foreground hover:text-primary">Terms of Service</Link>
+            <Link href="/about" className="text-sm text-muted-foreground hover:text-primary">About Us</Link>
+            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Privacy Policy</Link>
+            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Terms of Service</Link>
           </div>
         </div>
       </footer>
