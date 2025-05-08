@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from 'react'; // Changed from type-only import
+import * as React from 'react'; 
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -36,14 +36,22 @@ export default function PromoterEventDetailsPage() {
     return MOCK_EVENTS.find((e) => e.slug === slug || e.id === slug);
   }, [slug]);
 
-  const ticketTypes = React.useMemo(() => {
+  // Reactive ticket types for dynamic updates
+  const [dynamicTicketTypes, setDynamicTicketTypes] = React.useState(() => {
     if (!event) return [];
     return MOCK_TICKET_TYPES.filter(tt => tt.eventId === event.id);
-  }, [event]);
+  });
 
   React.useEffect(() => {
-    if (slug) { // Only proceed if slug is defined
-      // Simulate fetching data
+    if (event) {
+      const currentEventTickets = MOCK_TICKET_TYPES.filter(tt => tt.eventId === event.id);
+      setDynamicTicketTypes(currentEventTickets);
+    }
+  }, [event, MOCK_TICKET_TYPES]); // Re-run if MOCK_TICKET_TYPES changes (e.g. after adding one on another page and navigating back)
+
+
+  React.useEffect(() => {
+    if (slug) { 
       setTimeout(() => {
           if (!event) {
               toast({
@@ -54,8 +62,8 @@ export default function PromoterEventDetailsPage() {
               router.push("/promoter/events");
           }
           setIsLoading(false);
-      }, 300); // Simulate network delay
-    } else if (params.slug) { // Invalid slug (e.g. string[])
+      }, 300); 
+    } else if (params.slug) { 
         toast({
             title: "Error",
             description: "Invalid event identifier.",
@@ -64,7 +72,6 @@ export default function PromoterEventDetailsPage() {
         router.push("/promoter/events");
         setIsLoading(false);
     }
-    // If params.slug is not available yet, isLoading remains true
   }, [slug, event, router, toast, params.slug]);
 
   if (isLoading) {
@@ -77,7 +84,6 @@ export default function PromoterEventDetailsPage() {
   }
 
   if (!event) {
-    // This case should ideally be handled by the useEffect redirect
     return (
          <div className="text-center py-10">
             <p className="text-xl text-destructive">Event not found.</p>
@@ -90,9 +96,9 @@ export default function PromoterEventDetailsPage() {
     );
   }
 
-  const totalSold = ticketTypes.reduce((sum, tt) => sum + tt.sold, 0);
-  const totalCapacity = ticketTypes.reduce((sum, tt) => sum + tt.quantity, 0);
-  const totalRevenue = ticketTypes.reduce((sum, tt) => sum + (tt.sold * tt.price), 0);
+  const totalSold = dynamicTicketTypes.reduce((sum, tt) => sum + tt.sold, 0);
+  const totalCapacity = dynamicTicketTypes.reduce((sum, tt) => sum + tt.quantity, 0);
+  const totalRevenue = dynamicTicketTypes.reduce((sum, tt) => sum + (tt.sold * tt.price), 0);
   const overallProgress = totalCapacity > 0 ? (totalSold / totalCapacity) * 100 : 0;
 
   return (
@@ -172,25 +178,28 @@ export default function PromoterEventDetailsPage() {
           <CardDescription>Manage ticket types for this event and monitor their sales.</CardDescription>
         </CardHeader>
         <CardContent>
-          {ticketTypes.length > 0 ? (
+          {dynamicTicketTypes.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Ticket Name</TableHead>
                   <TableHead className="text-right">Price</TableHead>
                   <TableHead className="text-right">Sold / Capacity</TableHead>
-                  <TableHead className="text-right">Progress</TableHead>
+                  <TableHead className="text-right w-32">Progress</TableHead>
                   <TableHead className="text-right">Revenue</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {ticketTypes.map((tt) => {
+                {dynamicTicketTypes.map((tt) => {
                   const progress = tt.quantity > 0 ? (tt.sold / tt.quantity) * 100 : 0;
                   return (
                     <TableRow key={tt.id}>
                       <TableCell className="font-medium">{tt.name}</TableCell>
                       <TableCell className="text-right">${tt.price.toFixed(2)}</TableCell>
-                      <TableCell className="text-right">{tt.sold} / {tt.quantity}</TableCell>
+                      <TableCell className="text-right">
+                        {tt.sold} / {tt.quantity}
+                        {tt.sold === tt.quantity && tt.quantity > 0 && <Badge variant="destructive" className="ml-2 text-xs">Sold Out</Badge>}
+                      </TableCell>
                        <TableCell className="text-right w-32">
                          <Progress value={progress} className="h-2"/>
                        </TableCell>

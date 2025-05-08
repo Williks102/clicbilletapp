@@ -36,7 +36,7 @@ export interface TicketType {
   name: string; // e.g., "General Admission", "VIP"
   price: number;
   quantity: number; // Total available
-  sold: number; // Number of tickets sold
+  sold: number; // Number of tickets sold, will be 0 for new tickets
 }
 
 export interface OrderItem {
