@@ -1,3 +1,4 @@
+
 import type { Metadata } from 'next';
 import { Geist } from 'next/font/google'; // Use Geist directly
 import './globals.css';
@@ -7,12 +8,6 @@ const geist = Geist({
   variable: '--font-geist-sans',
   subsets: ['latin'],
 });
-
-// Geist Mono can be removed if not explicitly used, or kept for consistency
-// const geistMono = Geist_Mono({
-//   variable: '--font-geist-mono',
-//   subsets: ['latin'],
-// });
 
 export const metadata: Metadata = {
   title: 'EventConnect',
@@ -26,10 +21,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geist.variable} font-sans antialiased`}>
-        {children}
+      <body className={`${geist.variable} font-sans antialiased flex flex-col min-h-screen`}>
+        <div className="flex-grow">
+          {children}
+        </div>
         <Toaster />
       </body>
     </html>
   );
 }
+
