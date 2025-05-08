@@ -1,0 +1,305 @@
+"use client";
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { MOCK_ORDERS, MOCK_USERS, MOCK_TICKET_TYPES } from '@/lib/mockData'; // Added MOCK_TICKET_TYPES
+import type { OrderItem } from '@/lib/types';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { useToast } from '@/hooks/use-toast';
+import { Calendar, CreditCard, DollarSign, Loader2, Lock, Mail, MapPin, ShoppingCart, User } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+interface CheckoutItem {
+  ticketTypeId: string;
+  ticketTypeName: string;
+  quantity: number;
+  unitPrice: number;
+}
+interface CheckoutData {
+  eventId: string;
+  eventName: string;
+  eventDate: string;
+  eventLocation: string;
+  eventImageUrl: string;
+  items: CheckoutItem[];
+  totalAmount: number;
+}
+
+const checkoutFormSchema = z.object({
+  fullName: z.string().min(3, "Full name must be at least 3 characters."),
+  email: z.string().email("Invalid email address."),
+  // Mock payment fields
+  cardNumber: z.string().length(16, "Card number must be 16 digits.").regex(/^\d+$/, "Card number must be digits only."),
+  expiryDate: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Expiry date must be MM/YY."),
+  cvv: z.string().length(3, "CVV must be 3 digits.").regex(/^\d+$/, "CVV must be digits only."),
+});
+
+type CheckoutFormValues = z.infer<typeof checkoutFormSchema>;
+
+export default function CheckoutPage() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [checkoutData, setCheckoutData] = React.useState<CheckoutData | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [isProcessing, setIsProcessing] = React.useState(false);
+
+  const form = useForm<CheckoutFormValues>({
+    resolver: zodResolver(checkoutFormSchema),
+    defaultValues: {
+      fullName: "",
+      email: "",
+      cardNumber: "",
+      expiryDate: "",
+      cvv: "",
+    },
+  });
+
+  React.useEffect(() => {
+    try {
+      const data = localStorage.getItem('eventCheckoutCart');
+      if (data) {
+        const parsedData = JSON.parse(data) as CheckoutData;
+        // Basic validation of parsed data structure
+        if (parsedData.eventId && parsedData.items && parsedData.totalAmount !== undefined) {
+          setCheckoutData(parsedData);
+        } else {
+          throw new Error("Invalid cart data structure");
+        }
+      } else {
+        toast({ title: "Cart Empty", description: "Your cart is empty. Please add tickets first.", variant: "destructive" });
+        router.push('/buyer');
+      }
+    } catch (error) {
+      console.error("Error loading cart from localStorage:", error);
+      toast({ title: "Error", description: "Could not load your cart. Please try again.", variant: "destructive" });
+      router.push('/buyer');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [router, toast]);
+
+  const onSubmit = async (values: CheckoutFormValues) => {
+    if (!checkoutData) return;
+    setIsProcessing(true);
+
+    // Simulate payment processing
+    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    // Create new order
+    const newOrder = {
+      id: `order${MOCK_ORDERS.length + 1}`,
+      buyerId: MOCK_USERS.find(u => u.role === 'buyer')?.id || 'buyer1', // Mock buyer
+      eventId: checkoutData.eventId,
+      items: checkoutData.items.map(item => ({
+        ticketTypeId: item.ticketTypeId,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      } as OrderItem)),
+      totalAmount: checkoutData.totalAmount,
+      orderDate: new Date().toISOString(),
+      status: 'confirmed' as 'confirmed',
+    };
+    MOCK_ORDERS.push(newOrder);
+
+    // Simulate updating sold counts on ticket types
+     checkoutData.items.forEach(item => {
+        const ticketType = MOCK_TICKET_TYPES.find(tt => tt.id === item.ticketTypeId);
+        if (ticketType) {
+            ticketType.sold += item.quantity;
+        }
+    });
+
+
+    localStorage.removeItem('eventCheckoutCart');
+    setIsProcessing(false);
+    toast({
+      title: "Purchase Successful!",
+      description: `Your order #${newOrder.id} for ${checkoutData.eventName} has been confirmed.`,
+      duration: 5000,
+    });
+    router.push('/buyer/orders');
+  };
+
+  if (isLoading) {
+    return <div className="flex justify-center items-center min-h-[300px]"><Loader2 className="h-12 w-12 animate-spin text-primary" /></div>;
+  }
+
+  if (!checkoutData) {
+    return (
+      <Card className="shadow-xl">
+        <CardHeader>
+          <CardTitle className="text-2xl text-center">Checkout Error</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-center text-muted-foreground">Could not load your order details. Your cart might be empty or an error occurred.</p>
+          <div className="mt-6 text-center">
+            <Button onClick={() => router.push('/buyer')}>Discover Events</Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="grid md:grid-cols-3 gap-8">
+      <div className="md:col-span-2">
+        <Card className="shadow-xl">
+          <CardHeader>
+            <CardTitle className="text-3xl flex items-center"><ShoppingCart className="mr-3 h-8 w-8 text-primary"/> Billing & Payment</CardTitle>
+            <CardDescription>Complete your purchase by providing your details.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                <section>
+                  <h3 className="text-xl font-semibold mb-4 border-b pb-2">Billing Information</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField
+                      control={form.control}
+                      name="fullName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center"><User className="mr-2 h-4 w-4 text-muted-foreground"/>Full Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="John Doe" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center"><Mail className="mr-2 h-4 w-4 text-muted-foreground"/>Email Address</FormLabel>
+                          <FormControl>
+                            <Input type="email" placeholder="you@example.com" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </section>
+
+                <section>
+                  <h3 className="text-xl font-semibold mb-4 border-b pb-2">Payment Details</h3>
+                   <div className="p-3 mb-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 rounded-md">
+                    <p className="text-sm"><Lock className="inline h-4 w-4 mr-1"/> This is a mock payment form. Do not enter real card details.</p>
+                  </div>
+                  <div className="space-y-6">
+                    <FormField
+                      control={form.control}
+                      name="cardNumber"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center"><CreditCard className="mr-2 h-4 w-4 text-muted-foreground"/>Card Number</FormLabel>
+                          <FormControl>
+                            <Input placeholder="0000 0000 0000 0000" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <div className="grid grid-cols-2 gap-6">
+                      <FormField
+                        control={form.control}
+                        name="expiryDate"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center"><Calendar className="mr-2 h-4 w-4 text-muted-foreground"/>Expiry Date</FormLabel>
+                            <FormControl>
+                              <Input placeholder="MM/YY" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="cvv"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center"><Lock className="mr-2 h-4 w-4 text-muted-foreground"/>CVV</FormLabel>
+                            <FormControl>
+                              <Input placeholder="123" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </div>
+                </section>
+                
+                <Button type="submit" className="w-full text-lg py-3" disabled={isProcessing}>
+                  {isProcessing ? (
+                    <>
+                      <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Processing...
+                    </>
+                  ) : (
+                    <>
+                     <DollarSign className="mr-2 h-5 w-5"/> Confirm & Pay ${checkoutData.totalAmount.toFixed(2)}
+                    </>
+                  )}
+                </Button>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="md:col-span-1">
+        <Card className="shadow-xl sticky top-24">
+          <CardHeader>
+            <CardTitle className="text-2xl">Order Summary</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="relative aspect-video w-full rounded-md overflow-hidden mb-4">
+              <Image src={checkoutData.eventImageUrl || "https://picsum.photos/seed/eventplaceholder/300/200"} alt={checkoutData.eventName} layout="fill" objectFit="cover" data-ai-hint="event poster small" />
+            </div>
+            <h3 className="text-xl font-semibold">{checkoutData.eventName}</h3>
+            <p className="text-sm text-muted-foreground flex items-center"><Calendar className="mr-2 h-4 w-4"/>{new Date(checkoutData.eventDate).toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</p>
+            <p className="text-sm text-muted-foreground flex items-center"><MapPin className="mr-2 h-4 w-4"/>{checkoutData.eventLocation}</p>
+            
+            <Separator />
+            
+            <ul className="space-y-2">
+              {checkoutData.items.map(item => (
+                <li key={item.ticketTypeId} className="flex justify-between items-center text-sm">
+                  <div>
+                    <p className="font-medium text-foreground">{item.ticketTypeName} (x{item.quantity})</p>
+                    <p className="text-xs text-muted-foreground">@ ${item.unitPrice.toFixed(2)} each</p>
+                  </div>
+                  <p className="text-foreground font-medium">${(item.quantity * item.unitPrice).toFixed(2)}</p>
+                </li>
+              ))}
+            </ul>
+            
+            <Separator />
+            
+            <div className="flex justify-between items-center text-lg font-bold text-primary">
+              <span>Total</span>
+              <span>${checkoutData.totalAmount.toFixed(2)}</span>
+            </div>
+          </CardContent>
+           <CardFooter>
+            <Button variant="outline" className="w-full" onClick={() => router.back()}>
+              Modify Order
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
+    </div>
+  );
+}

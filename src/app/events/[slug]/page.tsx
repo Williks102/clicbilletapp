@@ -1,8 +1,7 @@
-
 "use client";
 
 import * as React from 'react';
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation"; // Ensure useRouter is from next/navigation
 import Link from "next/link";
 import Image from "next/image";
 import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData";
@@ -60,7 +59,7 @@ export default function EventDetailPage() {
   const handleQuantityChange = (ticketTypeId: string, change: number) => {
     setSelectedTickets(prev => {
       const currentQuantity = prev[ticketTypeId] || 0;
-      const newQuantity = Math.max(0, currentQuantity + change); // Ensure quantity doesn't go below 0
+      const newQuantity = Math.max(0, currentQuantity + change); 
       const ticketType = ticketTypes.find(tt => tt.id === ticketTypeId);
       if (ticketType && newQuantity > (ticketType.quantity - ticketType.sold)) {
         toast({
@@ -94,12 +93,45 @@ export default function EventDetailPage() {
       });
       return;
     }
-    // For now, just show a toast. In a real app, this would proceed to checkout.
-    toast({
-      title: "Proceeding to Checkout (Mock)",
-      description: `You are about to purchase ${totalItems} ticket(s) for $${totalAmount.toFixed(2)}.`,
-    });
-    // router.push(`/checkout/${event?.id}`); // Example redirect
+
+    if (!event) {
+        toast({ title: "Error", description: "Event details not loaded.", variant: "destructive" });
+        return;
+    }
+
+    const itemsToCheckout = Object.entries(selectedTickets)
+      .filter(([, quantity]) => quantity > 0)
+      .map(([ticketTypeId, quantity]) => {
+        const ticketType = ticketTypes.find(tt => tt.id === ticketTypeId);
+        return {
+          ticketTypeId: ticketType!.id,
+          ticketTypeName: ticketType!.name,
+          quantity,
+          unitPrice: ticketType!.price,
+        };
+      });
+
+    const checkoutData = {
+      eventId: event.id,
+      eventName: event.name,
+      eventDate: event.date,
+      eventLocation: event.location,
+      eventImageUrl: event.imageUrl,
+      items: itemsToCheckout,
+      totalAmount,
+    };
+
+    try {
+      localStorage.setItem('eventCheckoutCart', JSON.stringify(checkoutData));
+      router.push('/checkout');
+    } catch (error) {
+      console.error("Failed to save to localStorage or redirect:", error);
+      toast({
+        title: "Checkout Error",
+        description: "Could not proceed to checkout. Please try again.",
+        variant: "destructive"
+      });
+    }
   };
 
   if (isLoading) {
@@ -202,7 +234,7 @@ export default function EventDetailPage() {
                             <span className="text-xs text-muted-foreground"> / ticket</span>
                           </p>
                         </div>
-                         <Badge variant={availableTickets > 0 ? "default" : "destructive"} className={availableTickets > 0 && availableTickets <= 10 ? "bg-orange-500 hover:bg-orange-600" : ""}>
+                         <Badge variant={availableTickets > 0 ? "default" : "destructive"} className={cn(availableTickets > 0 && availableTickets <= 10 ? "bg-orange-500 hover:bg-orange-600 text-white" : "", "ml-auto")}>
                             {availableTickets > 0 ? `${availableTickets} left` : "Sold Out"}
                         </Badge>
                       </div>
@@ -248,7 +280,7 @@ export default function EventDetailPage() {
                         size="lg" 
                         className="w-full text-lg py-3" 
                         onClick={handleBuyTickets}
-                        disabled={totalItems === 0}
+                        disabled={totalItems === 0 || isLoading}
                     >
                       <ShoppingCart className="mr-2 h-5 w-5" /> Buy Tickets ({totalItems})
                     </Button>
@@ -273,4 +305,3 @@ export default function EventDetailPage() {
     </div>
   );
 }
-
