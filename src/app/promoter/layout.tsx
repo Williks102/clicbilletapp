@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { PROMOTER_DASHBOARD_CONFIG } from '@/lib/mockData';
+// import { PROMOTER_DASHBOARD_CONFIG } from '@/lib/mockData'; // No longer needed here
 import { DashboardShell } from '@/components/layout/DashboardShell';
 
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export default function PromoterLayout({
 }) {
   return (
     <DashboardShell 
-      navItems={PROMOTER_DASHBOARD_CONFIG.sidebarNav} 
+      // navItems={PROMOTER_DASHBOARD_CONFIG.sidebarNav} // Removed
       currentUserRole="promoter"
       pageTitle="Promoter Dashboard"
     >

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { BUYER_DASHBOARD_CONFIG } from '@/lib/mockData';
+// import { BUYER_DASHBOARD_CONFIG } from '@/lib/mockData'; // No longer needed here
 import { DashboardShell } from '@/components/layout/DashboardShell';
 
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export default function BuyerLayout({
 }) {
   return (
     <DashboardShell 
-      navItems={BUYER_DASHBOARD_CONFIG.sidebarNav} 
+      // navItems={BUYER_DASHBOARD_CONFIG.sidebarNav} // Removed
       currentUserRole="buyer"
       pageTitle="Your Event Hub"
     >

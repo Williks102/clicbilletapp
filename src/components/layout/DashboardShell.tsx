@@ -25,10 +25,10 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MOCK_USERS, USER_MENU_CONFIG } from "@/lib/mockData"; // Assuming current user is one of these
+import { MOCK_USERS, USER_MENU_CONFIG, ADMIN_DASHBOARD_CONFIG, PROMOTER_DASHBOARD_CONFIG, BUYER_DASHBOARD_CONFIG } from "@/lib/mockData";
 
 interface DashboardShellProps {
-  navItems: NavItem[];
+  // navItems: NavItem[]; // Removed from props
   currentUserRole: 'admin' | 'promoter' | 'buyer';
   children: React.ReactNode;
   pageTitle: string;
@@ -42,10 +42,25 @@ const getCurrentUser = (role: 'admin' | 'promoter' | 'buyer'): User | undefined 
 }
 
 
-export function DashboardShell({ navItems, currentUserRole, children, pageTitle }: DashboardShellProps) {
+export function DashboardShell({ currentUserRole, children, pageTitle }: DashboardShellProps) {
   const pathname = usePathname();
   const { open, isMobile } = useSidebar();
   const currentUser = getCurrentUser(currentUserRole);
+
+  let navItems: NavItem[];
+  switch (currentUserRole) {
+    case 'admin':
+      navItems = ADMIN_DASHBOARD_CONFIG.sidebarNav;
+      break;
+    case 'promoter':
+      navItems = PROMOTER_DASHBOARD_CONFIG.sidebarNav;
+      break;
+    case 'buyer':
+      navItems = BUYER_DASHBOARD_CONFIG.sidebarNav;
+      break;
+    default:
+      navItems = [];
+  }
 
   return (
     <SidebarProvider defaultOpen={true} open={open && !isMobile}>
