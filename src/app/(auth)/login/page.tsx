@@ -16,15 +16,43 @@ export default function LoginPage() {
     event.preventDefault();
     const emailInput = event.currentTarget.elements.namedItem('email') as HTMLInputElement;
     const email = emailInput?.value;
+    let userRole: 'admin' | 'promoter' | 'buyer' = 'buyer'; // Default role
 
-    // Mock setting the user after login
     if (typeof window !== 'undefined' && email) {
-        let role = 'buyer'; // default role
-        if (email.includes('admin')) role = 'admin';
-        else if (email.includes('promoter')) role = 'promoter';
-        localStorage.setItem('mockCurrentUser', JSON.stringify({ email, role }));
+      const existingUserStr = localStorage.getItem('mockCurrentUser');
+      let emailForStorage = email; // Use the input email for storage
+      
+      if (existingUserStr) {
+        try {
+          const existingUser = JSON.parse(existingUserStr);
+          // If an existing user is in localStorage AND the email being logged in with MATCHES that stored user's email
+          if (existingUser.email === email && existingUser.role) {
+            userRole = existingUser.role; // Prioritize the role already stored for this email
+          } else {
+            // If emails don't match, or stored user has no role, then it's effectively a new login/user for localStorage perspective
+            // Fallback to email heuristic for role determination
+            if (email.includes('admin')) userRole = 'admin';
+            else if (email.includes('promoter')) userRole = 'promoter';
+            // else it remains 'buyer'
+          }
+        } catch (e) {
+          // Error parsing existingUserStr, fallback to email heuristic
+          console.error("Error parsing mockCurrentUser from localStorage", e);
+          if (email.includes('admin')) userRole = 'admin';
+          else if (email.includes('promoter')) userRole = 'promoter';
+        }
+      } else {
+        // No mockCurrentUser in localStorage, so this is the first "login" for the session or a new user
+        // Use email heuristic
+        if (email.includes('admin')) userRole = 'admin';
+        else if (email.includes('promoter')) userRole = 'promoter';
+      }
+      
+      // Set/overwrite mockCurrentUser in localStorage with the determined email and role
+      localStorage.setItem('mockCurrentUser', JSON.stringify({ email: emailForStorage, role: userRole }));
     }
     
+    // Handle redirectAfterLogin path first
     if (typeof window !== 'undefined') {
         const redirectPath = localStorage.getItem('redirectAfterLogin');
         if (redirectPath) {
@@ -34,12 +62,12 @@ export default function LoginPage() {
         }
     }
 
-    // Existing role-based redirect if no redirectAfterLogin path
-    if (email?.includes('admin')) {
+    // Redirect based on the determined userRole (not directly on email content anymore)
+    if (userRole === 'admin') {
       router.push('/admin');
-    } else if (email?.includes('promoter')) {
+    } else if (userRole === 'promoter') {
       router.push('/promoter');
-    } else {
+    } else { // 'buyer' or any unhandled case
       router.push('/buyer');
     }
   };
