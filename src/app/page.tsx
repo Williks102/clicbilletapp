@@ -1,153 +1,205 @@
+"use client"; 
 
-"use client"; // Add this for client-side hooks
-
-import * as React from "react"; // Import React for hooks
+import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Ticket, Search, LogIn, ArrowRight, Calendar, MapPin } from "lucide-react";
+import { Ticket, Search, LogIn, ArrowRight, Calendar, MapPin, Heart, Film, Music, Users as TheatreIcon, Sparkles } from "lucide-react"; // Using Users for Spectacle, Sparkles for Cinema as placeholders
 import Image from "next/image";
 import Link from "next/link";
-import { MOCK_EVENTS, MOCK_CATEGORIES } from "@/lib/mockData";
+import { MOCK_EVENTS, MOCK_CATEGORIES, MOCK_TICKET_TYPES } from "@/lib/mockData"; // Added MOCK_TICKET_TYPES import
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import {
   Carousel,
   CarouselContent,
   CarouselItem,
   CarouselNext,
   CarouselPrevious,
-} from "@/components/ui/carousel";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+} from "@/components/ui/carousel"
+
+// Temporary logo component
+const PassProLogo = () => (
+  <div className="flex items-center gap-1.5">
+    <svg width="32" height="32" viewBox="0 0 100 100" className="text-primary">
+      <rect x="10" y="30" width="30" height="40" fill="currentColor"/>
+      <rect x="45" y="30" width="10" height="10" fill="currentColor"/>
+      <rect x="45" y="60" width="10" height="10" fill="currentColor"/>
+      <path d="M60 30 H 90 V 70 H 60 Z M 65 35 V 65 M 77.5 35 V 65 M 65 50 H 77.5" stroke="currentColor" strokeWidth="5" fill="none"/>
+    </svg>
+    <span className="text-2xl font-bold text-foreground">PASS</span>
+    <span className="text-2xl font-bold text-primary">PRO</span>
+  </div>
+);
+
+const categoryIcons = {
+  "Music Concerts": Music,
+  "Film Festivals": Film,
+  "Theatre Shows": TheatreIcon, // Using Users icon as a placeholder for Spectacle/Theatre
+  "Art Exhibitions": Sparkles, // Using Sparkles as a placeholder for Cinema or Art
+};
+
 
 export default function HomePage() {
   const publishedEvents = MOCK_EVENTS.filter(event => event.isPublished);
-  const [loopCarousel, setLoopCarousel] = React.useState(false);
+  
+  // Map MOCK_CATEGORIES to include "Tous" and icons.
+  const displayCategories = [
+    { id: 'all', name: 'Tous', icon: null }, 
+    ...MOCK_CATEGORIES.map(c => ({ ...c, icon: categoryIcons[c.name as keyof typeof categoryIcons] || Ticket}))
+  ];
+
+  const [visibleEvents, setVisibleEvents] = React.useState(3); // Default for larger screens
 
   React.useEffect(() => {
-    // This code runs only on the client-side after hydration
-    const updateLoopCondition = () => {
-      const itemsVisible = window.innerWidth < 768 ? 1 : (window.innerWidth < 1024 ? 2 : 3);
-      setLoopCarousel(publishedEvents.length > itemsVisible);
+    const updateVisibleEvents = () => {
+      if (window.innerWidth < 768) { // Tailwind 'md' breakpoint
+        setVisibleEvents(1);
+      } else if (window.innerWidth < 1024) { // Tailwind 'lg' breakpoint
+        setVisibleEvents(2);
+      } else {
+        setVisibleEvents(3);
+      }
     };
 
-    updateLoopCondition(); // Initial check
-    window.addEventListener('resize', updateLoopCondition); // Update on resize
+    updateVisibleEvents(); // Set initial value
+    window.addEventListener('resize', updateVisibleEvents);
+    return () => window.removeEventListener('resize', updateVisibleEvents);
+  }, []);
 
-    return () => window.removeEventListener('resize', updateLoopCondition); // Cleanup
-  }, [publishedEvents.length]); // Rerun if publishedEvents.length changes
 
   return (
-    <div className="flex flex-col min-h-screen bg-gradient-to-br from-background to-secondary/30">
-      <header className="container mx-auto py-6 px-4 md:px-6 border-b shadow-sm">
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2">
-            <Ticket className="h-8 w-8 text-primary" />
-            <h1 className="text-3xl font-bold text-foreground shrink-0">EventConnect</h1>
-          </Link>
-
-          {/* Search Bar and Login Button */}
-          <div className="flex items-center gap-3 w-full sm:w-auto sm:max-w-md md:max-w-lg">
-            <div className="relative flex-grow">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search events..."
-                className="pl-10 h-11 w-full rounded-md shadow-sm"
-              />
-            </div>
-            <Button asChild size="md" className="shrink-0">
-              <Link href="/login" className="flex items-center">
-                <LogIn className="mr-2 h-5 w-5" /> Login
-              </Link>
-            </Button>
+    <div className="flex flex-col min-h-screen bg-background">
+      {/* Header Part (Logo and Login Button) */}
+      <header className="p-4 flex justify-between items-center bg-card shadow-sm sticky top-0 z-50 md:px-8">
+        <Link href="/">
+          <PassProLogo />
+        </Link>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Input
+              type="search"
+              placeholder="Rechercher..."
+              className="h-10 pl-5 pr-10 rounded-lg text-foreground placeholder-muted-foreground w-full sm:w-64"
+            />
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           </div>
+          <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-md">
+            <Link href="/login" className="flex items-center text-sm font-medium">
+              <ArrowRight className="mr-1.5 h-4 w-4 transform rotate-180" /> Connexion
+            </Link>
+          </Button>
         </div>
       </header>
 
-      <main className="flex-grow container mx-auto py-8 px-4 md:px-6 space-y-12">
-        {/* Categories Bar */}
-        <section>
-          <h2 className="text-2xl font-semibold mb-4 text-foreground">Browse by Category</h2>
-          <div className="flex flex-wrap gap-3">
-            {MOCK_CATEGORIES.map((category) => (
-              <Button variant="outline" key={category.id} asChild className="shadow-sm hover:shadow-md transition-shadow">
-                <Link href={`/buyer?category=${category.id}`}>
-                  {category.icon && <category.icon className="mr-2 h-5 w-5 text-primary" />}
-                  {category.name}
-                </Link>
-              </Button>
-            ))}
-          </div>
-        </section>
-
-        {/* Events Slider */}
-        <section className="relative"> {/* Added relative for positioning carousel buttons */}
-          <h2 className="text-2xl font-semibold mb-6 text-foreground">Upcoming Events</h2>
-          {publishedEvents.length > 0 ? (
+      {/* Categories Bar */}
+      <section className="py-4 px-4 md:container md:mx-auto relative z-10 border-b">
+        <div className="flex space-x-2 overflow-x-auto pb-2">
+          {displayCategories.map((category, index) => (
+            <Button
+              key={category.id}
+              variant={index === 0 ? "default" : "secondary"} 
+              asChild
+              className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-medium shadow-md
+                ${index === 0 ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-card text-card-foreground hover:bg-secondary/80 border border-border'}`}
+            >
+              <Link href={`/buyer?category=${category.id}`}>
+                {category.icon && <category.icon className="mr-2 h-4 w-4" />}
+                {category.name}
+              </Link>
+            </Button>
+          ))}
+        </div>
+      </section>
+      
+      {/* Hero Section (Orange/Red Gradient) - simplified and moved event slider here */}
+      <section className="bg-gradient-to-br from-primary via-orange-500 to-red-600 text-white p-6 pt-8 pb-12">
+        <div className="container mx-auto text-left md:text-center mb-8">
+          <h1 className="text-3xl md:text-4xl font-bold mb-2">
+            Leader de la billeterie en Afrique de l&apos;ouest
+          </h1>
+          <p className="text-md md:text-lg">
+            Découvrez et réservez les meilleurs événements en Côte d&apos;Ivoire
+          </p>
+        </div>
+        {publishedEvents.length > 0 ? (
             <Carousel
               opts={{
                 align: "start",
-                loop: loopCarousel,
+                loop: publishedEvents.length > visibleEvents,
               }}
-              className="w-full"
+              className="w-full max-w-xs sm:max-w-2xl md:max-w-4xl lg:max-w-6xl mx-auto"
             >
               <CarouselContent className="-ml-4">
                 {publishedEvents.map((event) => (
                   <CarouselItem key={event.id} className="pl-4 md:basis-1/2 lg:basis-1/3">
-                    <Card className="flex flex-col h-full overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 rounded-lg">
-                      <div className="relative aspect-video">
-                        <Image
-                          src={event.imageUrl}
-                          alt={event.name}
-                          layout="fill"
-                          objectFit="cover"
-                          data-ai-hint="event poster"
-                          className="rounded-t-lg"
-                        />
-                        <Badge variant="secondary" className="absolute top-3 right-3 bg-background/80 text-foreground px-2 py-1 text-xs">{event.category}</Badge>
-                      </div>
-                      <CardHeader className="flex-grow pb-3 pt-4 px-4">
-                        <CardTitle className="text-lg font-semibold mb-1 line-clamp-2 h-[3em]">{event.name}</CardTitle>
-                        <div className="flex items-center text-xs text-muted-foreground mb-1">
-                          <Calendar className="h-4 w-4 mr-1.5" />
-                          {new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                        </div>
-                        <div className="flex items-center text-xs text-muted-foreground">
-                          <MapPin className="h-4 w-4 mr-1.5" />
-                          {event.location}
-                        </div>
-                      </CardHeader>
-                      <CardFooter className="border-t pt-3 pb-4 px-4">
-                        <Button asChild size="sm" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
-                          <Link href={`/events/${event.slug || event.id}`}>
-                            View Details <ArrowRight className="ml-1.5 h-4 w-4" />
-                          </Link>
-                        </Button>
-                      </CardFooter>
-                    </Card>
+                    <div className="p-1">
+                      <Card className="overflow-hidden shadow-lg w-full transform transition-all hover:scale-105 bg-card">
+                         <div className="relative aspect-[4/3] bg-muted flex items-center justify-center">
+                           <Image src={event.imageUrl} alt={event.name} layout="fill" objectFit="cover" data-ai-hint="event poster" />
+                           <Button variant="ghost" size="icon" className="absolute top-2 right-2 bg-black/30 hover:bg-black/50 text-white rounded-full">
+                             <Heart className="h-5 w-5" />
+                           </Button>
+                         </div>
+                         <CardContent className="p-4 space-y-1.5 text-card-foreground">
+                           <CardTitle className="text-xl font-semibold truncate">{event.name}</CardTitle>
+                           <div className="flex items-center text-sm text-muted-foreground">
+                             <Calendar className="h-4 w-4 mr-2" />
+                             {new Date(event.date).toLocaleDateString('fr-FR', { year: 'numeric', month: '2-digit', day: '2-digit' })} à {new Date(event.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                           </div>
+                           <div className="flex items-center text-sm text-muted-foreground">
+                             <MapPin className="h-4 w-4 mr-2" />
+                             {event.location}
+                           </div>
+                           <p className="text-lg font-bold text-primary pt-1">
+                             {`${(MOCK_TICKET_TYPES.find(t => t.eventId === event.id)?.price || 10000).toLocaleString()} FCFA`}
+                           </p>
+                         </CardContent>
+                         <CardFooter className="p-4">
+                           <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" asChild>
+                             <Link href={`/events/${event.slug || event.id}`}>Payer</Link>
+                           </Button>
+                         </CardFooter>
+                       </Card>
+                    </div>
                   </CarouselItem>
                 ))}
               </CarouselContent>
-              <CarouselPrevious className="absolute left-[-12px] sm:left-[-16px] md:left-[-20px] top-1/2 -translate-y-1/2 z-10 h-10 w-10 bg-background/80 hover:bg-background border-primary text-primary disabled:opacity-30" />
-              <CarouselNext className="absolute right-[-12px] sm:right-[-16px] md:right-[-20px] top-1/2 -translate-y-1/2 z-10 h-10 w-10 bg-background/80 hover:bg-background border-primary text-primary disabled:opacity-30" />
+              {publishedEvents.length > visibleEvents && (
+                <>
+                  <CarouselPrevious className="absolute left-[-16px] top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/50 border-none sm:left-[-20px]" />
+                  <CarouselNext className="absolute right-[-16px] top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/50 border-none sm:right-[-20px]" />
+                </>
+              )}
             </Carousel>
           ) : (
-            <div className="text-center py-10 text-muted-foreground">
-              <p className="text-lg">No upcoming events at the moment.</p>
-              <p>Check back soon!</p>
-            </div>
+             <div className="text-center py-10 text-white">
+                <p className="text-lg">Aucun événement à afficher pour le moment.</p>
+             </div>
           )}
-        </section>
-      </main>
+      </section>
 
-      {/* Footer */}
-      <footer className="container mx-auto py-8 px-4 md:px-6 border-t mt-12">
+
+      {/* Promoter CTA */}
+      <section className="bg-muted/50 py-12 px-4 text-center mt-8">
+        <div className="container mx-auto">
+          <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">Vous organisez des événements ?</h2>
+          <p className="text-md text-muted-foreground max-w-xl mx-auto mb-6">
+            Rejoignez PassPro Business et bénéficiez d&apos;une solution complète pour la gestion de vos événements.
+          </p>
+          <Button size="lg" className="bg-primary hover:bg-primary/90 text-primary-foreground" asChild>
+            <Link href="/promoter">Découvrir PassPro Business</Link>
+          </Button>
+        </div>
+      </section>
+
+      {/* Footer (simple for desktop, bottom nav handles mobile) */}
+      <footer className="container mx-auto py-8 px-4 md:px-6 border-t mt-auto hidden md:block">
         <div className="flex flex-col md:flex-row justify-between items-center">
-          <p className="text-muted-foreground text-sm">&copy; {new Date().getFullYear()} EventConnect. All rights reserved.</p>
+          <p className="text-muted-foreground text-sm">&copy; {new Date().getFullYear()} PassPro. Tous droits réservés.</p>
           <div className="flex space-x-4 mt-4 md:mt-0">
-            <Link href="/about" className="text-sm text-muted-foreground hover:text-primary">About Us</Link>
-            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Privacy Policy</Link>
-            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Terms of Service</Link>
+            <Link href="/about" className="text-sm text-muted-foreground hover:text-primary">À Propos</Link>
+            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Confidentialité</Link>
+            <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Conditions</Link>
           </div>
         </div>
       </footer>

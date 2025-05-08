@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -8,79 +9,92 @@ body {
 
 @layer base {
   :root {
-    --background: 0 0% 96.1%; /* #F5F5F5 light gray */
-    --foreground: 224 71.4% 4.1%; /* Dark blue-gray text for contrast */
+    --background: 0 0% 98%; /* Slightly off-white for a softer look */
+    --foreground: 224 71.4% 4.1%; /* Dark blue-gray text */
     --card: 0 0% 100%; /* White */
     --card-foreground: 224 71.4% 4.1%;
     --popover: 0 0% 100%; /* White */
     --popover-foreground: 224 71.4% 4.1%;
-    --primary: 207 68% 53%; /* #3498db blue */
-    --primary-foreground: 0 0% 98%; /* Light text for primary elements */
-    --secondary: 210 40% 96.1%; /* Light gray, slightly different from background */
-    --secondary-foreground: 224 71.4% 4.1%;
+    
+    /* New Orange/Red Theme */
+    --primary: 16 92% 57%; /* Vibrant Orange-Red */
+    --primary-foreground: 0 0% 100%; /* White text for primary elements */
+    
+    --secondary: 210 40% 96.1%; /* Light gray */
+    --secondary-foreground: 224 71.4% 4.1%; /* Dark text on secondary */
+    
     --muted: 210 40% 96.1%;
-    --muted-foreground: 220 8.9% 46.1%; /* Softer gray for muted text */
-    --accent: 145 63% 49%; /* #2ecc71 green */
-    --accent-foreground: 0 0% 98%; /* Light text for accent elements */
+    --muted-foreground: 220 8.9% 46.1%; /* Softer gray */
+    
+    --accent: 340 82% 61%; /* A complementary pink/magenta for accents if needed, or can reuse primary */
+    --accent-foreground: 0 0% 100%;
+    
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
+    
     --border: 0 0% 89.8%; /* Light gray border */
     --input: 0 0% 89.8%;
-    --ring: 207 68% 53%; /* Blue ring for focus */
-    --chart-1: 207 68% 53%; /* Blue */
-    --chart-2: 145 63% 49%; /* Green */
-    --chart-3: 25 85% 60%; /* Orange for variety */
-    --chart-4: 280 70% 60%; /* Purple for variety */
-    --chart-5: 0 70% 65%; /* Red for variety */
+    --ring: 16 92% 57%; /* Orange-Red ring for focus */
+
+    --chart-1: 16 92% 57%; 
+    --chart-2: 30 90% 60%; /* Orange */
+    --chart-3: 0 80% 65%;   /* Red */
+    --chart-4: 280 70% 60%; 
+    --chart-5: 145 63% 49%; 
     --radius: 0.5rem;
 
     /* Sidebar specific theme variables */
-    --sidebar-background: 0 0% 100%; /* Clean white */
-    --sidebar-foreground: 224 71.4% 15%; /* Darker blue-gray for sidebar text */
-    --sidebar-primary: 207 68% 53%; /* Main blue for active item background */
-    --sidebar-primary-foreground: 0 0% 98%; /* Light text for active item */
-    --sidebar-accent: 207 60% 95%; /* Very light blue for hover background */
-    --sidebar-accent-foreground: 207 68% 40%; /* Mid blue for hover text */
-    --sidebar-border: 207 20% 88%; /* Light blueish gray border */
-    --sidebar-ring: 207 68% 53%; /* Main blue ring */
+    --sidebar-background: 0 0% 100%; 
+    --sidebar-foreground: 224 71.4% 15%; 
+    --sidebar-primary: 16 92% 57%; /* Use main primary for active item */
+    --sidebar-primary-foreground: 0 0% 98%; 
+    --sidebar-accent: 16 80% 95%; /* Very light orange for hover background */
+    --sidebar-accent-foreground: 16 92% 50%; /* Mid orange for hover text */
+    --sidebar-border: 16 20% 88%; 
+    --sidebar-ring: 16 92% 57%;
   }
 
   .dark {
-    /* Keeping dark mode defaults for now, can be customized later if needed */
     --background: 224 71.4% 4.1%;
     --foreground: 210 20% 98%;
     --card: 224 71.4% 4.1%;
     --card-foreground: 210 20% 98%;
     --popover: 224 71.4% 4.1%;
     --popover-foreground: 210 20% 98%;
-    --primary: 207 68% 53%; /* Blue */
-    --primary-foreground: 0 0% 98%;
+
+    --primary: 16 85% 60%; /* Slightly adjusted for dark mode */
+    --primary-foreground: 0 0% 100%;
+
     --secondary: 215 27.9% 16.9%;
     --secondary-foreground: 210 20% 98%;
     --muted: 215 27.9% 16.9%;
     --muted-foreground: 217.9 10.6% 64.9%;
-    --accent: 145 63% 49%; /* Green */
-    --accent-foreground: 0 0% 98%;
+    
+    --accent: 340 75% 65%;
+    --accent-foreground: 0 0% 100%;
+    
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
+    
     --border: 215 27.9% 16.9%;
     --input: 215 27.9% 16.9%;
-    --ring: 207 68% 53%;
-    --chart-1: 207 68% 53%;
-    --chart-2: 145 63% 49%;
-    --chart-3: 25 85% 60%;
-    --chart-4: 280 70% 60%;
-    --chart-5: 0 70% 65%;
+    --ring: 16 85% 60%;
+    
+    --chart-1: 16 85% 60%;
+    --chart-2: 30 80% 65%;
+    --chart-3: 0 70% 70%;
+    --chart-4: 280 65% 65%;
+    --chart-5: 145 58% 54%;
 
     /* Dark Sidebar specific theme variables */
-    --sidebar-background: 224 71.4% 6%; /* Slightly lighter than main dark background */
+    --sidebar-background: 224 71.4% 6%; 
     --sidebar-foreground: 210 20% 90%; 
-    --sidebar-primary: 207 68% 53%; 
+    --sidebar-primary: 16 85% 60%; 
     --sidebar-primary-foreground: 0 0% 98%;
     --sidebar-accent: 215 27.9% 16.9%; 
-    --sidebar-accent-foreground: 207 68% 70%; 
+    --sidebar-accent-foreground: 16 85% 70%; 
     --sidebar-border: 215 27.9% 16.9%;
-    --sidebar-ring: 207 68% 53%;
+    --sidebar-ring: 16 85% 60%;
   }
 }
 

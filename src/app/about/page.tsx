@@ -1,9 +1,24 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Ticket, Users, Zap, Search, ShieldCheck, Share2, LayoutDashboard } from "lucide-react";
+import { Ticket, Users, Zap, Search, ShieldCheck, Share2, LayoutDashboard, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+
+// Temporary logo component (should be shared if used across multiple pages)
+const PassProLogo = () => (
+  <div className="flex items-center gap-1.5">
+    <svg width="32" height="32" viewBox="0 0 100 100" className="text-primary">
+      <rect x="10" y="30" width="30" height="40" fill="currentColor"/>
+      <rect x="45" y="30" width="10" height="10" fill="currentColor"/>
+      <rect x="45" y="60" width="10" height="10" fill="currentColor"/>
+      <path d="M60 30 H 90 V 70 H 60 Z M 65 35 V 65 M 77.5 35 V 65 M 65 50 H 77.5" stroke="currentColor" strokeWidth="5" fill="none"/>
+    </svg>
+    <span className="text-2xl font-bold text-foreground">PASS</span>
+    <span className="text-2xl font-bold text-primary">PRO</span>
+  </div>
+);
+
 
 export default function AboutPage() {
   return (
@@ -11,15 +26,16 @@ export default function AboutPage() {
       <header className="container mx-auto py-6 px-4 md:px-6">
         <div className="flex justify-between items-center">
           <Link href="/" className="flex items-center gap-2">
-            <Ticket className="h-8 w-8 text-primary" />
-            <h1 className="text-3xl font-bold text-foreground">EventConnect</h1>
+             <PassProLogo />
           </Link>
           <nav className="space-x-2 sm:space-x-4">
             <Button variant="ghost" asChild>
               <Link href="/buyer">Discover Events</Link>
             </Button>
-            <Button asChild>
-              <Link href="/login">Login</Link>
+             <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-md">
+              <Link href="/login" className="flex items-center text-sm font-medium">
+                <ArrowRight className="mr-1.5 h-4 w-4 transform rotate-180" /> Connexion
+              </Link>
             </Button>
           </nav>
         </div>
@@ -28,10 +44,10 @@ export default function AboutPage() {
       <main className="flex-grow container mx-auto py-12 px-4 md:px-6">
         <section className="text-center mb-16">
           <h2 className="text-4xl md:text-5xl font-extrabold text-foreground mb-4">
-            About EventConnect
+            À Propos de PassPro
           </h2>
           <p className="text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto">
-            Our mission is to streamline the entire ticketing lifecycle, connecting event organizers directly with attendees in a user-friendly and efficient marketplace.
+            Notre mission est de simplifier l&apos;ensemble du cycle de vie de la billetterie, en connectant directement les organisateurs d&apos;événements avec les participants de manière conviviale et efficace.
           </p>
         </section>
 
@@ -45,31 +61,31 @@ export default function AboutPage() {
                     data-ai-hint="diverse group event"
                 />
             </div>
-            <h3 className="text-3xl font-bold text-center text-foreground mb-8">Core Functionalities</h3>
+            <h3 className="text-3xl font-bold text-center text-foreground mb-8">Fonctionnalités Clés</h3>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
             <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader className="items-center text-center">
                   <div className="p-3 bg-primary/10 rounded-full mb-3">
                     <Search className="h-8 w-8 text-primary" />
                   </div>
-                  <CardTitle className="text-xl">Event Discovery</CardTitle>
+                  <CardTitle className="text-xl">Découverte d&apos;Événements</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground text-center">
-                    Find upcoming concerts, festivals, sports, and more with intuitive search and categorization.
+                    Trouvez des concerts, festivals, événements sportifs et plus encore grâce à une recherche intuitive et des catégories claires.
                   </p>
                 </CardContent>
               </Card>
               <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader className="items-center text-center">
-                  <div className="p-3 bg-accent/10 rounded-full mb-3">
-                    <ShieldCheck className="h-8 w-8 text-accent" />
+                  <div className="p-3 bg-primary/10 rounded-full mb-3"> {/* Changed accent to primary for consistency */}
+                    <ShieldCheck className="h-8 w-8 text-primary" />
                   </div>
-                  <CardTitle className="text-xl">Secure Ticket Purchasing</CardTitle>
+                  <CardTitle className="text-xl">Achat de Billets Sécurisé</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground text-center">
-                    Buy tickets confidently with our secure payment gateway and instant confirmation.
+                    Achetez vos billets en toute confiance grâce à notre passerelle de paiement sécurisée et confirmation instantanée.
                   </p>
                 </CardContent>
               </Card>
@@ -78,24 +94,24 @@ export default function AboutPage() {
                   <div className="p-3 bg-primary/10 rounded-full mb-3">
                     <Ticket className="h-8 w-8 text-primary" />
                   </div>
-                  <CardTitle className="text-xl">Digital Ticket Storage</CardTitle>
+                  <CardTitle className="text-xl">Stockage Numérique des Billets</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground text-center">
-                    Access your tickets anytime, anywhere directly from your account. No more lost paper tickets.
+                    Accédez à vos billets à tout moment, où que vous soyez, directement depuis votre compte. Fini les billets papier perdus.
                   </p>
                 </CardContent>
               </Card>
               <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader className="items-center text-center">
-                  <div className="p-3 bg-accent/10 rounded-full mb-3">
-                    <Share2 className="h-8 w-8 text-accent" />
+                  <div className="p-3 bg-primary/10 rounded-full mb-3"> {/* Changed accent to primary */}
+                    <Share2 className="h-8 w-8 text-primary" />
                   </div>
-                  <CardTitle className="text-xl">Ticket Transfer Options</CardTitle>
+                  <CardTitle className="text-xl">Transfert de Billets Facile</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground text-center">
-                    Easily and securely transfer tickets to friends or family if your plans change.
+                    Transférez facilement et en toute sécurité vos billets à des amis ou à votre famille si vos plans changent.
                   </p>
                 </CardContent>
               </Card>
@@ -104,24 +120,24 @@ export default function AboutPage() {
                   <div className="p-3 bg-primary/10 rounded-full mb-3">
                     <LayoutDashboard className="h-8 w-8 text-primary" />
                   </div>
-                  <CardTitle className="text-xl">Tools for Organizers</CardTitle>
+                  <CardTitle className="text-xl">Outils pour Organisateurs</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground text-center">
-                    Manage events, track sales, and utilize ticket scanning with our dedicated promoter dashboard.
+                    Gérez vos événements, suivez vos ventes et utilisez le scan de billets avec notre tableau de bord dédié aux promoteurs.
                   </p>
                 </CardContent>
               </Card>
                <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
                 <CardHeader className="items-center text-center">
-                  <div className="p-3 bg-accent/10 rounded-full mb-3">
-                    <Zap className="h-8 w-8 text-accent" />
+                  <div className="p-3 bg-primary/10 rounded-full mb-3"> {/* Changed accent to primary */}
+                    <Zap className="h-8 w-8 text-primary" />
                   </div>
-                  <CardTitle className="text-xl">User-Friendly Experience</CardTitle>
+                  <CardTitle className="text-xl">Expérience Utilisateur Optimale</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground text-center">
-                    A beautifully designed, responsive platform for a seamless experience on any device.
+                    Une plateforme réactive au design soigné pour une expérience fluide sur tous les appareils.
                   </p>
                 </CardContent>
               </Card>
@@ -130,33 +146,33 @@ export default function AboutPage() {
 
         <section className="text-center py-12 bg-secondary/50 rounded-lg shadow-inner">
             <h3 className="text-3xl font-bold text-foreground mb-6">
-                Join the EventConnect Community
+                Rejoignez la Communauté PassPro
             </h3>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-8">
-                Whether you're looking for your next great experience or aiming to host a sell-out event, EventConnect is your ultimate partner.
+                Que vous cherchiez votre prochaine expérience inoubliable ou que vous souhaitiez organiser un événement à guichets fermés, PassPro est votre partenaire idéal.
             </p>
             <div className="space-x-4">
                 <Button size="lg" asChild className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-md">
                     <Link href="/buyer">
-                        Explore Events
+                        Explorer les Événements
                     </Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild className="shadow-md">
                     <Link href="/promoter">
-                        Become a Promoter
+                        Devenir Promoteur
                     </Link>
                 </Button>
             </div>
         </section>
       </main>
 
-      <footer className="container mx-auto py-8 px-4 md:px-6 border-t">
+      <footer className="container mx-auto py-8 px-4 md:px-6 border-t mt-auto">
         <div className="flex flex-col md:flex-row justify-between items-center">
-          <p className="text-muted-foreground">&copy; {new Date().getFullYear()} EventConnect. All rights reserved.</p>
+          <p className="text-muted-foreground">&copy; {new Date().getFullYear()} PassPro. Tous droits réservés.</p>
           <div className="flex space-x-4 mt-4 md:mt-0">
-            <Link href="/about" className="text-muted-foreground hover:text-primary">About Us</Link>
-            <Link href="#" className="text-muted-foreground hover:text-primary">Privacy Policy</Link>
-            <Link href="#" className="text-muted-foreground hover:text-primary">Terms of Service</Link>
+            <Link href="/about" className="text-muted-foreground hover:text-primary">À Propos</Link>
+            <Link href="#" className="text-muted-foreground hover:text-primary">Confidentialité</Link>
+            <Link href="#" className="text-muted-foreground hover:text-primary">Conditions</Link>
           </div>
         </div>
       </footer>

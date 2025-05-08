@@ -1,8 +1,9 @@
 
 import type { Metadata } from 'next';
-import { Geist } from 'next/font/google'; // Use Geist directly
+import { Geist } from 'next/font/google'; 
 import './globals.css';
-import { Toaster } from '@/components/ui/toaster'; // Added Toaster
+import { Toaster } from '@/components/ui/toaster';
+import { BottomNavigationBar } from '@/components/layout/BottomNavigationBar'; // Added import
 
 const geist = Geist({
   variable: '--font-geist-sans',
@@ -10,7 +11,7 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
-  title: 'EventConnect',
+  title: 'EventConnect', // Will be overridden by specific pages like PassPro on homepage
   description: 'Your ultimate ticketing marketplace.',
 };
 
@@ -22,12 +23,12 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${geist.variable} font-sans antialiased flex flex-col min-h-screen`}>
-        <div className="flex-grow">
+        <div className="flex-grow pb-16 md:pb-0"> {/* Add padding-bottom for mobile to avoid overlap with bottom nav */}
           {children}
         </div>
         <Toaster />
+        <BottomNavigationBar /> {/* Added BottomNavigationBar */}
       </body>
     </html>
   );
 }
-
