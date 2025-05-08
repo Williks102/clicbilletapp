@@ -1,4 +1,7 @@
 
+"use client"; // Add this for client-side hooks
+
+import * as React from "react"; // Import React for hooks
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Ticket, Search, LogIn, ArrowRight, Calendar, MapPin } from "lucide-react";
@@ -17,6 +20,20 @@ import { Badge } from "@/components/ui/badge";
 
 export default function HomePage() {
   const publishedEvents = MOCK_EVENTS.filter(event => event.isPublished);
+  const [loopCarousel, setLoopCarousel] = React.useState(false);
+
+  React.useEffect(() => {
+    // This code runs only on the client-side after hydration
+    const updateLoopCondition = () => {
+      const itemsVisible = window.innerWidth < 768 ? 1 : (window.innerWidth < 1024 ? 2 : 3);
+      setLoopCarousel(publishedEvents.length > itemsVisible);
+    };
+
+    updateLoopCondition(); // Initial check
+    window.addEventListener('resize', updateLoopCondition); // Update on resize
+
+    return () => window.removeEventListener('resize', updateLoopCondition); // Cleanup
+  }, [publishedEvents.length]); // Rerun if publishedEvents.length changes
 
   return (
     <div className="flex flex-col min-h-screen bg-gradient-to-br from-background to-secondary/30">
@@ -70,7 +87,7 @@ export default function HomePage() {
             <Carousel
               opts={{
                 align: "start",
-                loop: publishedEvents.length > (typeof window !== 'undefined' && window.innerWidth < 768 ? 1 : (window.innerWidth < 1024 ? 2 : 3)), // Adjust loop condition based on visible items
+                loop: loopCarousel,
               }}
               className="w-full"
             >
