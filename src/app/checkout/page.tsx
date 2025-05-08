@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from 'react';
@@ -15,8 +16,9 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Calendar, CreditCard, DollarSign, Loader2, Lock, Mail, MapPin, ShoppingCart, User } from 'lucide-react';
+import { Calendar, CreditCard, DollarSign, Loader2, Lock, Mail, MapPin, ShoppingCart, User, CheckCircle2, Ticket as TicketIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Breadcrumbs, type BreadcrumbItem } from '@/components/ui/breadcrumbs';
 
 interface CheckoutItem {
   ticketTypeId: string;
@@ -51,6 +53,8 @@ export default function CheckoutPage() {
   const [checkoutData, setCheckoutData] = React.useState<CheckoutData | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isProcessing, setIsProcessing] = React.useState(false);
+  const [breadcrumbItems, setBreadcrumbItems] = React.useState<BreadcrumbItem[]>([]);
+
 
   const form = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutFormSchema),
@@ -71,6 +75,26 @@ export default function CheckoutPage() {
         // Basic validation of parsed data structure
         if (parsedData.eventId && parsedData.items && parsedData.totalAmount !== undefined) {
           setCheckoutData(parsedData);
+
+          const items: BreadcrumbItem[] = [
+            {
+              label: `Event: ${parsedData.eventName.substring(0, 25)}${parsedData.eventName.length > 25 ? '...' : ''}`,
+              href: `/events/${parsedData.eventId}`, // Assumes eventId can be used as slug or part of URL
+              icon: TicketIcon,
+            },
+            {
+              label: "Billing & Payment",
+              isCurrent: true,
+              icon: CreditCard,
+            },
+            {
+              label: "Confirmation",
+              isDisabled: true,
+              icon: CheckCircle2,
+            },
+          ];
+          setBreadcrumbItems(items);
+
         } else {
           throw new Error("Invalid cart data structure");
         }
@@ -150,76 +174,29 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="grid md:grid-cols-3 gap-8">
-      <div className="md:col-span-2">
-        <Card className="shadow-xl">
-          <CardHeader>
-            <CardTitle className="text-3xl flex items-center"><ShoppingCart className="mr-3 h-8 w-8 text-primary"/> Billing & Payment</CardTitle>
-            <CardDescription>Complete your purchase by providing your details.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                <section>
-                  <h3 className="text-xl font-semibold mb-4 border-b pb-2">Billing Information</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <FormField
-                      control={form.control}
-                      name="fullName"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="flex items-center"><User className="mr-2 h-4 w-4 text-muted-foreground"/>Full Name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="John Doe" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="flex items-center"><Mail className="mr-2 h-4 w-4 text-muted-foreground"/>Email Address</FormLabel>
-                          <FormControl>
-                            <Input type="email" placeholder="you@example.com" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </section>
-
-                <section>
-                  <h3 className="text-xl font-semibold mb-4 border-b pb-2">Payment Details</h3>
-                   <div className="p-3 mb-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 rounded-md">
-                    <p className="text-sm"><Lock className="inline h-4 w-4 mr-1"/> This is a mock payment form. Do not enter real card details.</p>
-                  </div>
-                  <div className="space-y-6">
-                    <FormField
-                      control={form.control}
-                      name="cardNumber"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="flex items-center"><CreditCard className="mr-2 h-4 w-4 text-muted-foreground"/>Card Number</FormLabel>
-                          <FormControl>
-                            <Input placeholder="0000 0000 0000 0000" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <div className="grid grid-cols-2 gap-6">
+    <>
+      {breadcrumbItems.length > 0 && <Breadcrumbs items={breadcrumbItems} className="mb-8" />}
+      <div className="grid md:grid-cols-3 gap-8">
+        <div className="md:col-span-2">
+          <Card className="shadow-xl">
+            <CardHeader>
+              <CardTitle className="text-3xl flex items-center"><ShoppingCart className="mr-3 h-8 w-8 text-primary"/> Billing & Payment</CardTitle>
+              <CardDescription>Complete your purchase by providing your details.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                  <section>
+                    <h3 className="text-xl font-semibold mb-4 border-b pb-2">Billing Information</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <FormField
                         control={form.control}
-                        name="expiryDate"
+                        name="fullName"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="flex items-center"><Calendar className="mr-2 h-4 w-4 text-muted-foreground"/>Expiry Date</FormLabel>
+                            <FormLabel className="flex items-center"><User className="mr-2 h-4 w-4 text-muted-foreground"/>Full Name</FormLabel>
                             <FormControl>
-                              <Input placeholder="MM/YY" {...field} />
+                              <Input placeholder="John Doe" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -227,79 +204,129 @@ export default function CheckoutPage() {
                       />
                       <FormField
                         control={form.control}
-                        name="cvv"
+                        name="email"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="flex items-center"><Lock className="mr-2 h-4 w-4 text-muted-foreground"/>CVV</FormLabel>
+                            <FormLabel className="flex items-center"><Mail className="mr-2 h-4 w-4 text-muted-foreground"/>Email Address</FormLabel>
                             <FormControl>
-                              <Input placeholder="123" {...field} />
+                              <Input type="email" placeholder="you@example.com" {...field} />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
                     </div>
-                  </div>
-                </section>
-                
-                <Button type="submit" className="w-full text-lg py-3" disabled={isProcessing}>
-                  {isProcessing ? (
-                    <>
-                      <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Processing...
-                    </>
-                  ) : (
-                    <>
-                     <DollarSign className="mr-2 h-5 w-5"/> Confirm & Pay ${checkoutData.totalAmount.toFixed(2)}
-                    </>
-                  )}
-                </Button>
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
-      </div>
+                  </section>
 
-      <div className="md:col-span-1">
-        <Card className="shadow-xl sticky top-24">
-          <CardHeader>
-            <CardTitle className="text-2xl">Order Summary</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="relative aspect-video w-full rounded-md overflow-hidden mb-4">
-              <Image src={checkoutData.eventImageUrl || "https://picsum.photos/seed/eventplaceholder/300/200"} alt={checkoutData.eventName} layout="fill" objectFit="cover" data-ai-hint="event poster small" />
-            </div>
-            <h3 className="text-xl font-semibold">{checkoutData.eventName}</h3>
-            <p className="text-sm text-muted-foreground flex items-center"><Calendar className="mr-2 h-4 w-4"/>{new Date(checkoutData.eventDate).toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</p>
-            <p className="text-sm text-muted-foreground flex items-center"><MapPin className="mr-2 h-4 w-4"/>{checkoutData.eventLocation}</p>
-            
-            <Separator />
-            
-            <ul className="space-y-2">
-              {checkoutData.items.map(item => (
-                <li key={item.ticketTypeId} className="flex justify-between items-center text-sm">
-                  <div>
-                    <p className="font-medium text-foreground">{item.ticketTypeName} (x{item.quantity})</p>
-                    <p className="text-xs text-muted-foreground">@ ${item.unitPrice.toFixed(2)} each</p>
-                  </div>
-                  <p className="text-foreground font-medium">${(item.quantity * item.unitPrice).toFixed(2)}</p>
-                </li>
-              ))}
-            </ul>
-            
-            <Separator />
-            
-            <div className="flex justify-between items-center text-lg font-bold text-primary">
-              <span>Total</span>
-              <span>${checkoutData.totalAmount.toFixed(2)}</span>
-            </div>
-          </CardContent>
-           <CardFooter>
-            <Button variant="outline" className="w-full" onClick={() => router.back()}>
-              Modify Order
-            </Button>
-          </CardFooter>
-        </Card>
+                  <section>
+                    <h3 className="text-xl font-semibold mb-4 border-b pb-2">Payment Details</h3>
+                    <div className="p-3 mb-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 rounded-md">
+                      <p className="text-sm"><Lock className="inline h-4 w-4 mr-1"/> This is a mock payment form. Do not enter real card details.</p>
+                    </div>
+                    <div className="space-y-6">
+                      <FormField
+                        control={form.control}
+                        name="cardNumber"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center"><CreditCard className="mr-2 h-4 w-4 text-muted-foreground"/>Card Number</FormLabel>
+                            <FormControl>
+                              <Input placeholder="0000 0000 0000 0000" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <div className="grid grid-cols-2 gap-6">
+                        <FormField
+                          control={form.control}
+                          name="expiryDate"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="flex items-center"><Calendar className="mr-2 h-4 w-4 text-muted-foreground"/>Expiry Date</FormLabel>
+                              <FormControl>
+                                <Input placeholder="MM/YY" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="cvv"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="flex items-center"><Lock className="mr-2 h-4 w-4 text-muted-foreground"/>CVV</FormLabel>
+                              <FormControl>
+                                <Input placeholder="123" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </section>
+                  
+                  <Button type="submit" className="w-full text-lg py-3" disabled={isProcessing}>
+                    {isProcessing ? (
+                      <>
+                        <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Processing...
+                      </>
+                    ) : (
+                      <>
+                      <DollarSign className="mr-2 h-5 w-5"/> Confirm & Pay ${checkoutData.totalAmount.toFixed(2)}
+                      </>
+                    )}
+                  </Button>
+                </form>
+              </Form>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="md:col-span-1">
+          <Card className="shadow-xl sticky top-24">
+            <CardHeader>
+              <CardTitle className="text-2xl">Order Summary</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="relative aspect-video w-full rounded-md overflow-hidden mb-4">
+                <Image src={checkoutData.eventImageUrl || "https://picsum.photos/seed/eventplaceholder/300/200"} alt={checkoutData.eventName} layout="fill" objectFit="cover" data-ai-hint="event poster small" />
+              </div>
+              <h3 className="text-xl font-semibold">{checkoutData.eventName}</h3>
+              <p className="text-sm text-muted-foreground flex items-center"><Calendar className="mr-2 h-4 w-4"/>{new Date(checkoutData.eventDate).toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</p>
+              <p className="text-sm text-muted-foreground flex items-center"><MapPin className="mr-2 h-4 w-4"/>{checkoutData.eventLocation}</p>
+              
+              <Separator />
+              
+              <ul className="space-y-2">
+                {checkoutData.items.map(item => (
+                  <li key={item.ticketTypeId} className="flex justify-between items-center text-sm">
+                    <div>
+                      <p className="font-medium text-foreground">{item.ticketTypeName} (x{item.quantity})</p>
+                      <p className="text-xs text-muted-foreground">@ ${item.unitPrice.toFixed(2)} each</p>
+                    </div>
+                    <p className="text-foreground font-medium">${(item.quantity * item.unitPrice).toFixed(2)}</p>
+                  </li>
+                ))}
+              </ul>
+              
+              <Separator />
+              
+              <div className="flex justify-between items-center text-lg font-bold text-primary">
+                <span>Total</span>
+                <span>${checkoutData.totalAmount.toFixed(2)}</span>
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button variant="outline" className="w-full" onClick={() => router.back()}>
+                Modify Order
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
