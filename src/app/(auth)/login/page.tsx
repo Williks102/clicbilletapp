@@ -14,10 +14,27 @@ export default function LoginPage() {
   // Dummy login handler
   const handleLogin = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // In a real app, you'd handle authentication here.
-    // For this mock, we'll just redirect based on a dummy role.
-    // Example: if email contains 'admin', redirect to admin, etc.
-    const email = (event.currentTarget.elements.namedItem('email') as HTMLInputElement)?.value;
+    const emailInput = event.currentTarget.elements.namedItem('email') as HTMLInputElement;
+    const email = emailInput?.value;
+
+    // Mock setting the user after login
+    if (typeof window !== 'undefined' && email) {
+        let role = 'buyer'; // default role
+        if (email.includes('admin')) role = 'admin';
+        else if (email.includes('promoter')) role = 'promoter';
+        localStorage.setItem('mockCurrentUser', JSON.stringify({ email, role }));
+    }
+    
+    if (typeof window !== 'undefined') {
+        const redirectPath = localStorage.getItem('redirectAfterLogin');
+        if (redirectPath) {
+            localStorage.removeItem('redirectAfterLogin');
+            router.push(redirectPath);
+            return; // Exit after redirecting
+        }
+    }
+
+    // Existing role-based redirect if no redirectAfterLogin path
     if (email?.includes('admin')) {
       router.push('/admin');
     } else if (email?.includes('promoter')) {

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from 'react';
-import { useParams, useRouter } from "next/navigation"; // Ensure useRouter is from next/navigation
+import { useParams, useRouter, usePathname } from "next/navigation"; // Ensure useRouter and usePathname are from next/navigation
 import Link from "next/link";
 import Image from "next/image";
 import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData";
@@ -11,15 +11,27 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar, MapPin, Ticket as TicketIcon, DollarSign, ArrowLeft, Loader2, ShoppingCart, Info } from "lucide-react";
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils'; // Added import for cn
+import { cn } from '@/lib/utils';
 
 export default function EventDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const pathname = usePathname();
   const { toast } = useToast();
 
   const [isLoading, setIsLoading] = React.useState(true);
   const [selectedTickets, setSelectedTickets] = React.useState<Record<string, number>>({});
+  const [isUserLoggedIn, setIsUserLoggedIn] = React.useState(false);
+
+  React.useEffect(() => {
+    // Mock check: see if a dummy user is in localStorage
+    if (typeof window !== 'undefined') {
+      const mockUser = localStorage.getItem('mockCurrentUser');
+      if (mockUser) {
+        setIsUserLoggedIn(true);
+      }
+    }
+  }, []);
 
   const slug = typeof params.slug === 'string' ? params.slug : undefined;
 
@@ -124,6 +136,18 @@ export default function EventDetailPage() {
 
     try {
       localStorage.setItem('eventCheckoutCart', JSON.stringify(checkoutData));
+      
+      if (!isUserLoggedIn) {
+        localStorage.setItem('redirectAfterLogin', pathname);
+        toast({
+            title: "Login Required",
+            description: "Please log in or create an account to purchase tickets.",
+            variant: "default",
+        });
+        router.push('/login');
+        return;
+      }
+      
       router.push('/checkout');
     } catch (error) {
       console.error("Failed to save to localStorage or redirect:", error);
@@ -306,4 +330,3 @@ export default function EventDetailPage() {
     </div>
   );
 }
-
