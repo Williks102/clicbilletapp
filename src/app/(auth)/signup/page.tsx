@@ -58,6 +58,8 @@ export default function SignupPage() {
 
       await createUserProfile(firebaseUser.uid, values.email, values.fullName, values.role as UserRole);
       
+      // Store role in localStorage to assist with redirection logic after signup or on re-visits before full auth state sync
+      // This is a helper and primary role check should still come from a secure source like Firestore/auth claims on page loads
       localStorage.setItem('eventConnectCurrentUserRole', values.role as UserRole);
 
       toast({
@@ -65,11 +67,12 @@ export default function SignupPage() {
           description: `Welcome, ${values.fullName}! Your account as a ${values.role} has been created.`,
       });
 
+      // Redirect based on role
       if (values.role === 'promoter') {
         router.push('/promoter');
-      } else if (values.role === 'admin') { 
+      } else if (values.role === 'admin') { // Though admin signup isn't typically public
         router.push('/admin');
-      } else { 
+      } else { // Default to buyer
         router.push('/buyer');
       }
 
