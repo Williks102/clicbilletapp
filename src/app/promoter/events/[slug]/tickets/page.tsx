@@ -11,7 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, DollarSign, Edit, Hash, Info, Loader2, PlusCircle, Trash2 } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { ArrowLeft, DollarSign, Edit, Hash, Info, Loader2, PlusCircle, Ticket as TicketIcon, Trash2 } from 'lucide-react'; // Added Edit
 import { Progress } from '@/components/ui/progress';
 
 export default function ManageTicketTypesPage() {
@@ -19,20 +20,22 @@ export default function ManageTicketTypesPage() {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [event, setEvent] = React.useState<Event | null | undefined>(undefined); // undefined for loading, null for not found
+  const [event, setEvent] = React.useState<Event | null | undefined>(undefined);
   const [ticketTypes, setTicketTypes] = React.useState<TicketType[]>([]);
   const [isLoadingEvent, setIsLoadingEvent] = React.useState(true);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  
+  const [editingTicketType, setEditingTicketType] = React.useState<TicketType | null>(null);
 
   const slug = typeof params.slug === 'string' ? params.slug : undefined;
 
   React.useEffect(() => {
     if (slug) {
       const foundEvent = MOCK_EVENTS.find(e => e.slug === slug || e.id === slug);
-      setEvent(foundEvent || null); // Set to null if not found
+      setEvent(foundEvent || null);
       if (foundEvent) {
         const eventTicketTypes = MOCK_TICKET_TYPES.filter(tt => tt.eventId === foundEvent.id)
-                                  .sort((a,b) => a.price - b.price); // Sort by price or name
+                                  .sort((a,b) => a.price - b.price);
         setTicketTypes(eventTicketTypes);
       }
       setIsLoadingEvent(false);
@@ -43,27 +46,29 @@ export default function ManageTicketTypesPage() {
     }
   }, [slug, router, toast]);
 
+  const resetFormToDefault = () => {
+    setEditingTicketType(null);
+    // The TicketTypeForm will use its own defaultValues when editingTicketType is null
+  };
+
   const handleAddTicketType = async (values: TicketTypeFormValues) => {
     if (!event) {
       toast({ title: "Error", description: "Event not found.", variant: "destructive" });
       return;
     }
     setIsSubmitting(true);
-
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate API
 
     const newTicketType: TicketType = {
-      id: `tt_${event.id}_${Date.now()}`, // Simple unique ID
+      id: `tt_${event.id}_${Date.now()}`,
       eventId: event.id,
       name: values.name,
       price: values.price,
       quantity: values.quantity,
-      sold: 0, // New ticket types start with 0 sold
+      sold: 0,
     };
 
     MOCK_TICKET_TYPES.push(newTicketType);
-    // Update local state to re-render
     setTicketTypes(prev => [...prev, newTicketType].sort((a,b) => a.price - b.price));
 
     toast({
@@ -71,23 +76,72 @@ export default function ManageTicketTypesPage() {
       description: `"${values.name}" has been successfully added to ${event.name}.`,
     });
     setIsSubmitting(false);
-    // Optionally reset form or clear fields here if TicketTypeForm had a reset function exposed via ref
+    resetFormToDefault(); // Reset form visually by clearing editing state
+  };
+
+  const handleUpdateTicketType = async (values: TicketTypeFormValues) => {
+    if (!editingTicketType || !event) {
+      toast({ title: "Error", description: "No ticket type selected for editing or event not found.", variant: "destructive" });
+      return;
+    }
+    setIsSubmitting(true);
+    await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate API
+
+    const updatedTicketType: TicketType = {
+      ...editingTicketType,
+      name: values.name,
+      price: values.price,
+      quantity: values.quantity,
+      // 'sold' count should not be reset by edit
+    };
+
+    const index = MOCK_TICKET_TYPES.findIndex(tt => tt.id === editingTicketType.id);
+    if (index > -1) {
+      MOCK_TICKET_TYPES[index] = updatedTicketType;
+    }
+    
+    setTicketTypes(prev => prev.map(tt => tt.id === editingTicketType.id ? updatedTicketType : tt).sort((a,b) => a.price - b.price));
+
+    toast({
+      title: "Ticket Type Updated!",
+      description: `"${values.name}" has been successfully updated.`,
+    });
+    setIsSubmitting(false);
+    resetFormToDefault();
   };
   
-  // Placeholder for delete functionality
   const handleDeleteTicketType = async (ticketTypeId: string) => {
-    toast({
-        title: "Action Not Implemented",
-        description: "Deleting ticket types is not yet available in this demo.",
-        variant: "default"
-    });
-    console.log("Attempting to delete ticket type:", ticketTypeId);
-    // In a real app:
-    // Find index: const ticketIndex = MOCK_TICKET_TYPES.findIndex(tt => tt.id === ticketTypeId);
-    // If found, MOCK_TICKET_TYPES.splice(ticketIndex, 1);
-    // setTicketTypes(prev => prev.filter(tt => tt.id !== ticketTypeId));
-    // toast({ title: "Ticket Type Deleted" });
-  }
+    const ticketToDelete = MOCK_TICKET_TYPES.find(tt => tt.id === ticketTypeId);
+    if (!ticketToDelete) {
+        toast({ title: "Error", description: "Ticket type not found.", variant: "destructive" });
+        return;
+    }
+    if (ticketToDelete.sold > 0) {
+         toast({ title: "Cannot Delete", description: "This ticket type has sales and cannot be deleted.", variant: "destructive" });
+        return;
+    }
+
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    const index = MOCK_TICKET_TYPES.findIndex(tt => tt.id === ticketTypeId);
+    if (index > -1) {
+      MOCK_TICKET_TYPES.splice(index, 1);
+      setTicketTypes(prev => prev.filter(tt => tt.id !== ticketTypeId));
+      toast({
+        title: "Ticket Type Deleted",
+        description: `Ticket type "${ticketToDelete.name}" has been deleted.`,
+      });
+    }
+  };
+
+  const handleEditClick = (ticketType: TicketType) => {
+    setEditingTicketType(ticketType);
+  };
+  
+  const handleCancelEdit = () => {
+    resetFormToDefault();
+  };
 
 
   if (isLoadingEvent) {
@@ -99,7 +153,7 @@ export default function ManageTicketTypesPage() {
     );
   }
 
-  if (event === null) { // Explicitly check for null (not found)
+  if (event === null) {
     return (
       <div className="text-center py-10">
         <Info className="h-16 w-16 text-destructive mx-auto mb-4" />
@@ -112,9 +166,11 @@ export default function ManageTicketTypesPage() {
     );
   }
   
-  if (!event) { // Should not be hit if isLoadingEvent is false and event is not null, but as a safe guard.
+  if (!event) {
      return <p>Error: Event could not be loaded.</p>
   }
+
+  const formSubmitHandler = editingTicketType ? handleUpdateTicketType : handleAddTicketType;
 
   return (
     <div className="space-y-8">
@@ -142,7 +198,7 @@ export default function ManageTicketTypesPage() {
                     <Table>
                         <TableHeader>
                         <TableRow>
-                            <TableHead>Name</TableHead>
+                            <TableHead>Name/Category</TableHead>
                             <TableHead className="text-right">Price</TableHead>
                             <TableHead className="text-right">Sold / Capacity</TableHead>
                             <TableHead className="text-center w-32">Sales Progress</TableHead>
@@ -164,14 +220,36 @@ export default function ManageTicketTypesPage() {
                                     <Progress value={progress} className="h-2" />
                                     <span className="text-xs text-muted-foreground">{Math.round(progress)}%</span>
                                 </TableCell>
-                                <TableCell className="text-right">
-                                    {/* <Button variant="ghost" size="icon" className="mr-1" onClick={() => alert('Edit not implemented yet.')}>
+                                <TableCell className="text-right space-x-1">
+                                    <Button variant="ghost" size="icon" onClick={() => handleEditClick(tt)} disabled={isSubmitting}>
                                         <Edit className="h-4 w-4" />
-                                    </Button> */}
-                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteTicketType(tt.id)} disabled={tt.sold > 0}>
-                                        <Trash2 className="h-4 w-4 text-destructive" />
                                     </Button>
-                                     {tt.sold > 0 && <FormDescription className="text-xs mt-1">Cannot delete if tickets sold.</FormDescription>}
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="ghost" size="icon" disabled={tt.sold > 0 || isSubmitting}>
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                This action cannot be undone. This will permanently delete the ticket type "{tt.name}".
+                                                {tt.sold > 0 && " This ticket type has sales and cannot be deleted."}
+                                            </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                            <AlertDialogAction 
+                                                onClick={() => handleDeleteTicketType(tt.id)}
+                                                disabled={tt.sold > 0}
+                                                className={tt.sold > 0 ? "" : "bg-destructive text-destructive-foreground hover:bg-destructive/90"}
+                                            >
+                                                Delete
+                                            </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
                                 </TableCell>
                             </TableRow>
                             );
@@ -189,14 +267,17 @@ export default function ManageTicketTypesPage() {
             </Card>
         </div>
         <div className="lg:col-span-1 sticky top-24">
+            {/* The key prop helps to reinitialize the form when switching between add/edit */}
             <TicketTypeForm 
-                onSubmit={handleAddTicketType} 
+                key={editingTicketType ? editingTicketType.id : 'add-new-ticket-form'}
+                onSubmit={formSubmitHandler} 
                 isLoading={isSubmitting}
+                defaultValues={editingTicketType || { name: '', price: 0, quantity: 100 }}
+                isEditing={!!editingTicketType}
+                onCancelEdit={editingTicketType ? handleCancelEdit : undefined}
             />
         </div>
       </div>
-
-
     </div>
   );
 }

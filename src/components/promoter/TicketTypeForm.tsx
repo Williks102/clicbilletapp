@@ -4,7 +4,7 @@ import * as React from 'react';
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { DollarSign, Hash, Loader2, Palette, Ticket } from "lucide-react";
+import { DollarSign, Edit, Hash, Loader2, Palette, PlusCircle, Ticket } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -31,17 +31,22 @@ interface TicketTypeFormProps {
   onSubmit: (values: TicketTypeFormValues) => Promise<void>;
   isLoading?: boolean;
   defaultValues?: Partial<TicketTypeFormValues>;
-  submitButtonText?: string;
+  isEditing?: boolean; // Added prop
+  onCancelEdit?: () => void; // Optional: Callback for canceling edit mode
 }
 
 export function TicketTypeForm({ 
   onSubmit, 
   isLoading = false, 
   defaultValues,
-  submitButtonText = "Add Ticket Type"
+  isEditing = false,
+  onCancelEdit,
 }: TicketTypeFormProps) {
   const form = useForm<TicketTypeFormValues>({
     resolver: zodResolver(ticketTypeFormSchema),
+    // Ensure defaultValues are set when the component initializes or when defaultValues prop changes.
+    // The `key` prop on the component instance in the parent might be needed for full re-initialization if `defaultValues` change dynamically for an existing instance.
+    // Or, use form.reset in a useEffect hook.
     defaultValues: {
       name: defaultValues?.name || "",
       price: defaultValues?.price || 0,
@@ -49,13 +54,29 @@ export function TicketTypeForm({
     },
   });
 
+  // Effect to reset form when defaultValues change (e.g., when switching to edit mode)
+  React.useEffect(() => {
+    form.reset({
+      name: defaultValues?.name || "",
+      price: defaultValues?.price || 0,
+      quantity: defaultValues?.quantity || 100,
+    });
+  }, [defaultValues, form]);
+
+  const submitButtonText = isEditing ? "Save Changes" : "Add Ticket Type";
+  const cardTitleText = isEditing ? "Edit Ticket Type" : "Add New Ticket Type";
+  const CardIcon = isEditing ? Edit : PlusCircle;
+
+
   return (
     <Card className="w-full shadow-lg">
       <CardHeader>
         <CardTitle className="text-2xl flex items-center">
-            <Palette className="mr-2 h-6 w-6 text-primary" /> Add New Ticket Type
+            <CardIcon className="mr-2 h-6 w-6 text-primary" /> {cardTitleText}
         </CardTitle>
-        <CardDescription>Define a new category of tickets for your event.</CardDescription>
+        <CardDescription>
+          {isEditing ? "Modify the details of this ticket type." : "Define a new category of tickets for your event."}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -65,9 +86,9 @@ export function TicketTypeForm({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="flex items-center"><Ticket className="mr-2 h-4 w-4 text-muted-foreground"/>Ticket Name</FormLabel>
+                  <FormLabel className="flex items-center"><Ticket className="mr-2 h-4 w-4 text-muted-foreground"/>Ticket Name/Category</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g., General Admission, VIP, Early Bird" {...field} />
+                    <Input placeholder="e.g., General Admission, VIP" {...field} />
                   </FormControl>
                   <FormDescription>Name of the ticket category (e.g., VIP, Standard).</FormDescription>
                   <FormMessage />
@@ -85,7 +106,7 @@ export function TicketTypeForm({
                     <FormControl>
                       <Input type="number" step="0.01" placeholder="e.g., 25.00" {...field} />
                     </FormControl>
-                     <FormDescription>Price per ticket in USD.</FormDescription>
+                     <FormDescription>Price per ticket.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -100,23 +121,30 @@ export function TicketTypeForm({
                     <FormControl>
                       <Input type="number" placeholder="e.g., 100" {...field} />
                     </FormControl>
-                    <FormDescription>Total number of these tickets available for sale.</FormDescription>
+                    <FormDescription>Total number of these tickets available.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
 
-            <Button type="submit" className="w-full text-lg py-3" disabled={isLoading}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  Processing...
-                </>
-              ) : (
-                submitButtonText
+            <div className="flex flex-col sm:flex-row gap-2">
+              {isEditing && onCancelEdit && (
+                <Button type="button" variant="outline" onClick={onCancelEdit} className="w-full sm:w-auto" disabled={isLoading}>
+                  Cancel
+                </Button>
               )}
-            </Button>
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  submitButtonText
+                )}
+              </Button>
+            </div>
           </form>
         </Form>
       </CardContent>
