@@ -1,4 +1,3 @@
-<Input id=\"password\" type=\"password\" placeholder=\"••••••••\" />
 
 "use client";
 
@@ -56,3 +55,4 @@ export default function PromoterSettingsPage() {
     </div>
   );
 }
+
