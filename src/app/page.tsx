@@ -1,9 +1,10 @@
+
 "use client"; 
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Ticket, Search, ArrowRight, Calendar, MapPin, Heart, Palette, Loader2, AlertTriangle, Facebook, Twitter } from "lucide-react"; 
+import { Ticket, Search, ArrowRight, Calendar, MapPin, Heart, Palette, Loader2, AlertTriangle } from "lucide-react"; 
 import Image from "next/image";
 import Link from "next/link";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"; 
@@ -17,9 +18,8 @@ import {
 import FormattedEventDate from "@/components/FormattedEventDate";
 import { useState, useEffect } from 'react';
 import { getIconComponentByName } from "@/lib/iconMap"; 
-import { getCategories } from '@/services/categoryService'; 
-import type { EventCategory, Event as EventType } from '@/lib/types'; // Import EventType
-import { getAllEvents, getTicketTypesForEvent } from '@/services/eventService'; // Import event services
+import type { EventCategory, Event as EventType } from '@/lib/types'; 
+import { getAllEvents, getTicketTypesForEvent } from '@/services/eventService'; 
 
 const ClicBillet = ({ size = "default" }: { size?: "default" | "large" | "small"}) => {
   const isSmall = size === "small";
@@ -27,7 +27,7 @@ const ClicBillet = ({ size = "default" }: { size?: "default" | "large" | "small"
   const textSize = isSmall ? "xl" : "2xl";
   
   return (
-  <div className="flex items-center gap-1.5">
+  <span className="flex items-center gap-1.5"> {/* Changed div to span */}
     <svg width={iconSize} height={iconSize} viewBox="0 0 100 100" className="text-primary">
       <rect x="10" y="30" width="30" height="40" fill="currentColor"/>
       <rect x="45" y="30" width="10" height="10" fill="currentColor"/>
@@ -36,7 +36,7 @@ const ClicBillet = ({ size = "default" }: { size?: "default" | "large" | "small"
     </svg>
     <span className={`font-bold text-foreground ${isSmall ? 'text-lg' : textSize}`}>CLIC</span>
     <span className={`font-bold text-primary ${isSmall ? 'text-lg' : textSize}`}>BILLET</span>
-  </div>
+  </span>
 )};
 
 export default function HomePage() {
@@ -44,7 +44,7 @@ export default function HomePage() {
   const [isLoadingCategories, setIsLoadingCategories] = React.useState(true);
   const [categoryError, setCategoryError] = React.useState<string | null>(null);
   
-  const [allEvents, setAllEvents] = React.useState<EventType[]>([]);
+  const [publishedOnlyEvents, setPublishedOnlyEvents] = React.useState<EventType[]>([]);
   const [isLoadingEvents, setIsLoadingEvents] = React.useState(true);
   const [eventError, setEventError] = React.useState<string | null>(null);
   const [eventPrices, setEventPrices] = React.useState<Record<string, string | number | null>>({});
@@ -60,7 +60,7 @@ export default function HomePage() {
     ];
   }, [categories]);
 
-  const [visibleEvents, setVisibleEvents] = React.useState(3);
+  const [visibleCarouselItems, setVisibleCarouselItems] = React.useState(3);
   const [isClient, setIsClient] = React.useState(false);
 
   useEffect(() => {
@@ -86,11 +86,11 @@ export default function HomePage() {
       setEventError(null);
       try {
         const fetchedEvents = await getAllEvents();
-        const publishedOnlyEvents = fetchedEvents.filter(event => event.isPublished);
-        setAllEvents(publishedOnlyEvents);
+        const filteredPublishedEvents = fetchedEvents.filter(event => event.isPublished);
+        setPublishedOnlyEvents(filteredPublishedEvents);
 
         const prices: Record<string, string | number | null> = {};
-        for (const event of publishedOnlyEvents) {
+        for (const event of filteredPublishedEvents) {
           try {
             const ticketTypes = await getTicketTypesForEvent(event.id);
             const validTicketTypes = ticketTypes.filter(tt => tt.price > 0);
@@ -121,15 +121,15 @@ export default function HomePage() {
   React.useEffect(() => {
     if (!isClient) return;
 
-    const updateVisibleEvents = () => {
-      if (window.innerWidth < 768) setVisibleEvents(1);
-      else if (window.innerWidth < 1024) setVisibleEvents(2);
-      else setVisibleEvents(3);
+    const updateVisibleItems = () => {
+      if (window.innerWidth < 768) setVisibleCarouselItems(1);
+      else if (window.innerWidth < 1024) setVisibleCarouselItems(2);
+      else setVisibleCarouselItems(3);
     };
 
-    updateVisibleEvents();
-    window.addEventListener('resize', updateVisibleEvents);
-    return () => window.removeEventListener('resize', updateVisibleEvents);
+    updateVisibleItems();
+    window.addEventListener('resize', updateVisibleItems);
+    return () => window.removeEventListener('resize', updateVisibleItems);
   }, [isClient]);
 
 
@@ -171,7 +171,7 @@ export default function HomePage() {
                 className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-medium shadow-md
                   ${index === 0 ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-card text-card-foreground hover:bg-secondary/80 border border-border'}`}
               >
-                <Link href={`/buyer?category=${category.id === 'all' ? 'all' : category.name}`}> {/* Ensure 'all' maps to a valid filter or adjust buyer page */}
+                <Link href={`/buyer?category=${category.id === 'all' ? 'all' : category.name}`}>
                   {IconComponent && <IconComponent className="mr-2 h-4 w-4" />}
                   {category.name}
                 </Link>
@@ -202,16 +202,23 @@ export default function HomePage() {
                 <p className="text-lg">{eventError}</p>
             </div>
         )}
-        {!isLoadingEvents && !eventError && allEvents.length > 0 ? (
+        {!isLoadingEvents && !eventError && publishedOnlyEvents.length === 0 && (
+             <div className="text-center py-10 text-white bg-primary/20 rounded-lg">
+                 <Ticket className="h-16 w-16 mx-auto mb-4 text-white/80" />
+                 <h3 className="text-2xl font-semibold mb-2">Aucun Événement Publié pour le Moment</h3>
+                 <p className="text-white/90">Revenez bientôt pour découvrir des événements passionnants !</p>
+             </div>
+        )}
+        {!isLoadingEvents && !eventError && publishedOnlyEvents.length > 0 && (
             <Carousel
               opts={{
                 align: "start",
-                loop: isClient && allEvents.length > visibleEvents, 
+                loop: isClient && publishedOnlyEvents.length > visibleCarouselItems, 
               }}
               className="w-full max-w-xs sm:max-w-2xl md:max-w-4xl lg:max-w-6xl mx-auto"
             >
               <CarouselContent className="-ml-4">
-                {allEvents.map((event) => (
+                {publishedOnlyEvents.map((event) => (
                   <CarouselItem key={event.id} className="pl-4 md:basis-1/2 lg:basis-1/3">
                     <div className="p-1">
                       <Card className="overflow-hidden shadow-lg w-full transform transition-all hover:scale-105 bg-card">
@@ -249,20 +256,13 @@ export default function HomePage() {
                   </CarouselItem>
                 ))}
               </CarouselContent>
-              {isClient && allEvents.length > visibleEvents && (
+              {isClient && publishedOnlyEvents.length > visibleCarouselItems && (
                 <>
                   <CarouselPrevious className="absolute left-[-16px] top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/50 border-none sm:left-[-20px]" />
                   <CarouselNext className="absolute right-[-16px] top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/50 border-none sm:right-[-20px]" />
                 </>
               )}
             </Carousel>
-          ) : (
-             !isLoadingEvents && !eventError && (
-                <div className="text-center py-10 text-white">
-                    <Ticket className="h-12 w-12 mx-auto mb-4" />
-                    <p className="text-lg">Aucun événement à afficher pour le moment.</p>
-                </div>
-             )
           )}
       </section>
       
@@ -272,7 +272,7 @@ export default function HomePage() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           <div>
-            <h4 className="font-semibold text-foreground mb-3">ClicBillet</h4> {/* Changed from PassPro */}
+            <h4 className="font-semibold text-foreground mb-3">ClicBillet</h4>
             <ul className="space-y-2">
               <li><Link href="/about" className="text-sm text-muted-foreground hover:text-primary">À Propos</Link></li>
               <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Carrières</Link></li>
@@ -283,7 +283,7 @@ export default function HomePage() {
             <h4 className="font-semibold text-foreground mb-3">Support</h4>
             <ul className="space-y-2">
               <li><Link href="/faq" className="text-sm text-muted-foreground hover:text-primary">Aide / FAQ</Link></li>
-              <li><Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">Contactez-nous</Link></li> {/* Assuming /contact exists or will */}
+              <li><Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">Contactez-nous</Link></li>
               <li><Link href="/cgv" className="text-sm text-muted-foreground hover:text-primary">CGV</Link></li>
               <li><Link href="/confidentiality" className="text-sm text-muted-foreground hover:text-primary">Confidentialité</Link></li>
             </ul>
@@ -291,27 +291,29 @@ export default function HomePage() {
           <div>
             <h4 className="font-semibold text-foreground mb-3">Pour les Promoteurs</h4>
             <ul className="space-y-2">
-              <li><Link href="/promoter" className="text-sm text-muted-foreground hover:text-primary">ClicBillet Business</Link></li> {/* Changed from PassPro */}
+              <li><Link href="/promoter" className="text-sm text-muted-foreground hover:text-primary">ClicBillet Business</Link></li>
               <li><Link href="/promoter/events/create" className="text-sm text-muted-foreground hover:text-primary">Créer un événement</Link></li>
               <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Tarifs</Link></li>
             </ul>
           </div>
           <div>
             <h4 className="font-semibold text-foreground mb-3">Suivez-nous</h4>
-            {/* Social media links placeholder */}
             <div className="flex space-x-3">
-                <Link href="#" className="text-muted-foreground hover:text-primary"><Facebook className="h-5 w-5"/></Link>
-                <Link href="#" className="text-muted-foreground hover:text-primary"><Heart className="h-5 w-5"/></Link> {/* Placeholder for Instagram */}
-                <Link href="#" className="text-muted-foreground hover:text-primary"><Twitter className="h-5 w-5"/></Link>
+                <Link href="#" className="text-muted-foreground hover:text-primary"><Heart className="h-5 w-5"/></Link> {/* Placeholder for generic social or specific one like Instagram */}
+                <Link href="#" className="text-muted-foreground hover:text-primary"><svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.46 6c-.77.35-1.6.58-2.46.67.9-.53 1.59-1.37 1.92-2.38-.84.5-1.78.86-2.79 1.07C18.36 4.39 17.03 4 15.57 4c-2.81 0-5.08 2.28-5.08 5.08 0 .4.05.79.13 1.17C7.22 10.09 4.82 8.73 3.28 6.61c-.42.72-.66 1.56-.66 2.45 0 1.76.9 3.32 2.27 4.22-.83-.03-1.62-.25-2.3-.64v.06c0 2.46 1.75 4.51 4.06 4.98-.42.11-.87.17-1.32.17-.33 0-.65-.03-.96-.09.65 2.01 2.53 3.48 4.76 3.52C5.94 20.01 4.24 20.58 2.4 20.58c-.4 0-.8-.02-1.19-.07 2.35 1.5 5.14 2.38 8.18 2.38 9.8 0 15.16-8.12 15.16-15.17 0-.23 0-.46-.02-.68.94-.68 1.75-1.53 2.4-2.5z"></path></svg></Link> {/* Twitter/X Icon SVG */}
+                <Link href="#" className="text-muted-foreground hover:text-primary"><svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" clipRule="evenodd"></path></svg></Link> {/* Facebook Icon SVG */}
             </div>
           </div>
         </div>
         <div className="text-center pt-8 border-t border-border">
-          <div className="text-sm text-muted-foreground inline-flex items-center gap-1">
+          <p className="text-sm text-muted-foreground inline-flex items-center gap-1">
             &copy; {isClient ? new Date().getFullYear() : '...'} <ClicBillet size="small" />. Tous droits réservés.
-          </div>
+          </p>
         </div>
       </footer>
     </div>
   );
 }
+
+
+    

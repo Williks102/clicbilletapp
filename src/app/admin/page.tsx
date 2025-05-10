@@ -1,14 +1,17 @@
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BarChart3, Users, CalendarDays, Settings, PlusCircle, Edit, Activity } from "lucide-react";
 import Link from "next/link";
-import { MOCK_USERS, MOCK_EVENTS, MOCK_ORDERS } from "@/lib/mockData";
+import { MOCK_USERS, MOCK_EVENTS } from "@/lib/mockData"; // MOCK_ORDERS removed
 
-// These would typically come from a data fetching layer
-const totalUsers = MOCK_USERS.length;
-const totalEvents = MOCK_EVENTS.length;
-const totalTicketsSold = MOCK_ORDERS.reduce((acc, order) => acc + order.items.reduce((itemAcc, item) => itemAcc + item.quantity, 0), 0);
-const totalRevenue = MOCK_ORDERS.reduce((acc, order) => acc + order.totalAmount, 0);
+// These would typically come from a data fetching layer or service
+const totalUsers = MOCK_USERS.length; // This is still mock, should be replaced
+const totalEvents = MOCK_EVENTS.length; // This is still mock, should be replaced
+
+// For MOCK_ORDERS related stats, use placeholders until real data fetching is implemented
+const totalTicketsSold = 0; // Placeholder - TODO: Implement real data fetching
+const totalRevenue = 0; // Placeholder - TODO: Implement real data fetching
 
 
 export default function AdminOverviewPage() {
@@ -42,7 +45,7 @@ export default function AdminOverviewPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{totalTicketsSold}</div>
-            <p className="text-xs text-muted-foreground">Across all events</p>
+            <p className="text-xs text-muted-foreground">Across all events (real data pending)</p>
           </CardContent>
         </Card>
         <Card className="shadow-md hover:shadow-lg transition-shadow">
@@ -52,7 +55,7 @@ export default function AdminOverviewPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">${totalRevenue.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground">Platform-wide sales</p>
+            <p className="text-xs text-muted-foreground">Platform-wide sales (real data pending)</p>
           </CardContent>
         </Card>
       </div>
@@ -128,3 +131,5 @@ export default function AdminOverviewPage() {
     </div>
   );
 }
+
+    
