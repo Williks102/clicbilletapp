@@ -1,47 +1,80 @@
+
 "use client";
 
 import * as React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { MOCK_ORDERS, MOCK_EVENTS, MOCK_TICKET_TYPES } from '@/lib/mockData'; // Assuming current buyer is 'buyer1' or similar
-import type { Order } from '@/lib/types';
+import type { Order, Event as EventType, TicketType } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, MapPin, FileText, ShoppingBag, Ticket } from 'lucide-react';
+import { Calendar, MapPin, FileText, ShoppingBag, Ticket, Loader2 } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils'; // Added import for cn
-
-// Simulate fetching orders for the current buyer (e.g., buyer1)
-const getCurrentBuyerId = () => {
-    // In a real app, this would come from an auth context
-    return "buyer1"; 
-}
+import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/useAuth';
+import { getOrdersByBuyerId } from '@/services/orderService'; // Assuming this service exists/will be created
+import { getEventById, getTicketTypesForEvent } from '@/services/eventService';
 
 export default function BuyerOrdersPage() {
+  const { currentUser, loading: authLoading } = useAuth();
   const [buyerOrders, setBuyerOrders] = React.useState<Order[]>([]);
-  const [isLoading, setIsLoading] = React.useState(true);
+  const [eventDetailsMap, setEventDetailsMap] = React.useState<Record<string, EventType>>({});
+  const [ticketTypesMap, setTicketTypesMap] = React.useState<Record<string, Record<string, TicketType>>>({});
+  const [isLoadingPage, setIsLoadingPage] = React.useState(true);
 
   React.useEffect(() => {
-    const currentBuyerId = getCurrentBuyerId();
-    const filteredOrders = MOCK_ORDERS.filter(order => order.buyerId === currentBuyerId)
-      .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()); // Sort by most recent
-    setBuyerOrders(filteredOrders);
-    setIsLoading(false);
-  }, []);
+    if (authLoading) return;
 
-  if (isLoading) {
+    if (!currentUser) {
+      // Optionally, redirect to login or show a message
+      setIsLoadingPage(false);
+      return;
+    }
+
+    const fetchOrdersAndDetails = async () => {
+      setIsLoadingPage(true);
+      try {
+        const orders = await getOrdersByBuyerId(currentUser.id);
+        setBuyerOrders(orders.sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()));
+
+        const eventIds = [...new Set(orders.map(order => order.eventId))];
+        const eventsData: Record<string, EventType> = {};
+        const ticketsData: Record<string, Record<string, TicketType>> = {};
+
+        for (const eventId of eventIds) {
+          const event = await getEventById(eventId);
+          if (event) {
+            eventsData[eventId] = event;
+            const tickets = await getTicketTypesForEvent(eventId);
+            ticketsData[eventId] = tickets.reduce((acc, tt) => {
+              acc[tt.id] = tt;
+              return acc;
+            }, {} as Record<string, TicketType>);
+          }
+        }
+        setEventDetailsMap(eventsData);
+        setTicketTypesMap(ticketsData);
+
+      } catch (error) {
+        console.error("Error fetching buyer orders and details:", error);
+        // Handle error (e.g., show toast)
+      } finally {
+        setIsLoadingPage(false);
+      }
+    };
+
+    fetchOrdersAndDetails();
+  }, [currentUser, authLoading]);
+
+  if (authLoading || isLoadingPage) {
     return (
       <div className="space-y-6">
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle>Loading Your Orders...</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="animate-pulse space-y-4">
-              <div className="h-24 bg-muted rounded-md"></div>
-              <div className="h-24 bg-muted rounded-md"></div>
-            </div>
+          <CardContent className="flex justify-center items-center py-12">
+            <Loader2 className="h-12 w-12 animate-spin text-primary" />
           </CardContent>
         </Card>
       </div>
@@ -60,7 +93,18 @@ export default function BuyerOrdersPage() {
         </CardHeader>
       </Card>
 
-      {buyerOrders.length === 0 ? (
+      {!currentUser ? (
+         <Card className="shadow-lg">
+          <CardContent className="py-12 text-center">
+            <FileText className="h-16 w-16 text-muted-foreground mx-auto mb-6" />
+            <h3 className="text-2xl font-semibold mb-2">Please Log In</h3>
+            <p className="text-muted-foreground mb-6">Log in to view your order history.</p>
+            <Button asChild>
+              <Link href="/login">Log In</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : buyerOrders.length === 0 ? (
         <Card className="shadow-lg">
           <CardContent className="py-12 text-center">
             <FileText className="h-16 w-16 text-muted-foreground mx-auto mb-6" />
@@ -74,8 +118,10 @@ export default function BuyerOrdersPage() {
       ) : (
         <div className="space-y-6">
           {buyerOrders.map(order => {
-            const event = MOCK_EVENTS.find(e => e.id === order.eventId);
-            if (!event) return null; // Should not happen with mock data
+            const event = eventDetailsMap[order.eventId];
+            if (!event) return null; 
+
+            const eventTicketTypes = ticketTypesMap[order.eventId] || {};
 
             return (
               <Card key={order.id} className="shadow-lg hover:shadow-xl transition-shadow duration-300 overflow-hidden">
@@ -116,7 +162,7 @@ export default function BuyerOrdersPage() {
                     <div className="md:col-span-2 space-y-3">
                         <h4 className="text-md font-semibold text-foreground mb-1">Tickets Purchased:</h4>
                         {order.items.map(item => {
-                            const ticketType = MOCK_TICKET_TYPES.find(tt => tt.id === item.ticketTypeId);
+                            const ticketType = eventTicketTypes[item.ticketTypeId];
                             return (
                                 <div key={item.ticketTypeId} className="flex justify-between items-center p-2 bg-secondary/20 rounded-md">
                                     <div>

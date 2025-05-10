@@ -7,19 +7,21 @@ import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { MOCK_ORDERS, MOCK_TICKET_TYPES } from '@/lib/mockData'; // MOCK_USERS removed
-import type { OrderItem } from '@/lib/types';
+import type { OrderItem, TicketType as TicketTypeType } from '@/lib/types'; // Renamed TicketType to avoid conflict
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+// Label removed as FormLabel is used
 import { Separator } from '@/components/ui/separator';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Calendar, CreditCard, DollarSign, Loader2, Lock, Mail, MapPin, ShoppingCart, User, CheckCircle2, Ticket as TicketIcon } from 'lucide-react';
-import { cn } from '@/lib/utils';
+// cn import is not used in this file
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/ui/breadcrumbs';
-import { useAuth } from '@/hooks/useAuth'; // Import useAuth
+import { useAuth } from '@/hooks/useAuth';
+import { addOrder, updateTicketSoldCount } from '@/services/orderService'; // Assuming this service exists
+import { getTicketTypesForEvent } from '@/services/eventService'; // To verify ticket availability
+
 
 interface CheckoutItem {
   ticketTypeId: string;
@@ -50,10 +52,10 @@ type CheckoutFormValues = z.infer<typeof checkoutFormSchema>;
 export default function CheckoutPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { currentUser, loading: authLoading } = useAuth(); // Use useAuth hook
+  const { currentUser, loading: authLoading } = useAuth(); 
 
   const [checkoutData, setCheckoutData] = React.useState<CheckoutData | null>(null);
-  const [isLoading, setIsLoading] = React.useState(true); // For cart data loading
+  const [isLoading, setIsLoading] = React.useState(true); 
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [breadcrumbItems, setBreadcrumbItems] = React.useState<BreadcrumbItem[]>([]);
 
@@ -69,7 +71,6 @@ export default function CheckoutPage() {
   });
 
   React.useEffect(() => {
-    // Prefill form with current user's data if available
     if (!authLoading && currentUser) {
       form.setValue('fullName', currentUser.name || '');
       form.setValue('email', currentUser.email || '');
@@ -106,7 +107,7 @@ export default function CheckoutPage() {
       toast({ title: "Error", description: "Could not load your cart. Please try again.", variant: "destructive" });
       router.push('/buyer');
     } finally {
-      setIsLoading(false); // Cart data loading finished
+      setIsLoading(false); 
     }
   }, [router, toast]);
 
@@ -118,51 +119,81 @@ export default function CheckoutPage() {
     }
     if (!currentUser) {
         toast({ title: "Login Required", description: "Please login to complete your purchase.", variant: "destructive" });
-        router.push('/login'); // Redirect to login, ideally with a redirect back parameter
+        localStorage.setItem('redirectAfterLogin', '/checkout');
+        router.push('/login'); 
         return;
     }
 
     setIsProcessing(true);
-    await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate payment
+    
+    try {
+      // Verify ticket availability before proceeding (important step)
+      const eventTicketTypes = await getTicketTypesForEvent(checkoutData.eventId);
+      for (const item of checkoutData.items) {
+        const ticketType = eventTicketTypes.find(tt => tt.id === item.ticketTypeId);
+        if (!ticketType || (ticketType.quantity - ticketType.sold) < item.quantity) {
+          toast({
+            title: "Ticket Availability Changed",
+            description: `Sorry, ${item.ticketTypeName} tickets are no longer available in the quantity you requested. Please adjust your cart.`,
+            variant: "destructive",
+            duration: 7000,
+          });
+          setIsProcessing(false);
+          // Optionally redirect back to event page or refresh cart
+          // router.push(`/events/${checkoutData.eventId}`);
+          return;
+        }
+      }
 
-    const newOrder = {
-      id: `order${MOCK_ORDERS.length + 1}_${Date.now()}`,
-      buyerId: currentUser.id, // Use logged-in user's ID
-      eventId: checkoutData.eventId,
-      items: checkoutData.items.map(item => ({
+      await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate payment processing
+
+      const orderItems: OrderItem[] = checkoutData.items.map(item => ({
         ticketTypeId: item.ticketTypeId,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
-      } as OrderItem)),
-      totalAmount: checkoutData.totalAmount,
-      orderDate: new Date().toISOString(),
-      status: 'confirmed' as 'confirmed',
-    };
-    MOCK_ORDERS.push(newOrder); // In real app, this would be an API call
+      }));
 
-    checkoutData.items.forEach(item => {
-        const ticketType = MOCK_TICKET_TYPES.find(tt => tt.id === item.ticketTypeId);
-        if (ticketType) {
-            ticketType.sold += item.quantity; // In real app, this is handled backend
-        }
-    });
+      const newOrderData = {
+        buyerId: currentUser.id, 
+        eventId: checkoutData.eventId,
+        items: orderItems,
+        totalAmount: checkoutData.totalAmount,
+        orderDate: new Date().toISOString(),
+        status: 'confirmed' as 'confirmed',
+      };
 
-    localStorage.removeItem('eventCheckoutCart');
-    setIsProcessing(false);
-    toast({
-      title: "Purchase Successful!",
-      description: `Your order #${newOrder.id} for ${checkoutData.eventName} has been confirmed.`,
-      duration: 5000,
-    });
-    router.push('/buyer/orders');
+      const createdOrder = await addOrder(newOrderData); 
+
+      // Update sold counts for each ticket type
+      for (const item of orderItems) {
+        await updateTicketSoldCount(checkoutData.eventId, item.ticketTypeId, item.quantity);
+      }
+
+      localStorage.removeItem('eventCheckoutCart');
+      toast({
+        title: "Purchase Successful!",
+        description: `Your order #${createdOrder.id} for ${checkoutData.eventName} has been confirmed.`,
+        duration: 5000,
+      });
+      router.push('/buyer/orders');
+
+    } catch (error) {
+      console.error("Error during checkout process:", error);
+      toast({
+        title: "Checkout Failed",
+        description: "An unexpected error occurred during checkout. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
-  if (isLoading || authLoading) { // Check both cart data and auth loading
+  if (isLoading || authLoading) { 
     return <div className="flex justify-center items-center min-h-[300px]"><Loader2 className="h-12 w-12 animate-spin text-primary" /></div>;
   }
 
   if (!checkoutData) {
-    // This case is handled by useEffect, but as a fallback
     return (
       <Card className="shadow-xl">
         <CardHeader><CardTitle className="text-2xl text-center">Checkout Error</CardTitle></CardHeader>

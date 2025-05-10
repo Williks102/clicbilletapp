@@ -1,10 +1,10 @@
+
 "use client";
 
 import * as React from 'react';
 import { useParams, useRouter, usePathname } from "next/navigation"; 
 import Link from "next/link";
 import Image from "next/image";
-// MOCK_EVENTS and MOCK_TICKET_TYPES are removed as we fetch from Firestore
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,8 +13,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
-import type { Event, TicketType } from '@/lib/types'; // Import Event and TicketType
-import { getEventBySlugOrId, getTicketTypesForEvent } from '@/services/eventService'; // Import Firestore services
+import type { Event, TicketType } from '@/lib/types'; 
+import { getEventBySlugOrId, getTicketTypesForEvent } from '@/services/eventService'; 
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -23,9 +23,9 @@ export default function EventDetailPage() {
   const { toast } = useToast();
   const { currentUser, loading: authLoading } = useAuth(); 
 
-  const [eventData, setEventData] = React.useState<Event | null | undefined>(undefined); // undefined: initial, null: not found
+  const [eventData, setEventData] = React.useState<Event | null | undefined>(undefined); 
   const [ticketTypesData, setTicketTypesData] = React.useState<TicketType[]>([]);
-  const [isLoading, setIsLoading] = React.useState(true); // For event and ticket data loading
+  const [isLoading, setIsLoading] = React.useState(true); 
   const [selectedTickets, setSelectedTickets] = React.useState<Record<string, number>>({});
   
   const isUserLoggedIn = !authLoading && !!currentUser;
@@ -50,7 +50,7 @@ export default function EventDetailPage() {
             description: "This event may not exist or is not currently available.",
             variant: "destructive",
           });
-          setEventData(null); // Mark as not found
+          setEventData(null); 
           router.push("/buyer");
         } else {
           setEventData(fetchedEvent);
@@ -60,7 +60,7 @@ export default function EventDetailPage() {
       } catch (error) {
         console.error("Error fetching event details:", error);
         toast({ title: "Error", description: "Could not load event details.", variant: "destructive" });
-        setEventData(null); // Mark as error/not found
+        setEventData(null); 
         router.push("/buyer");
       } finally {
         setIsLoading(false);
@@ -123,9 +123,10 @@ export default function EventDetailPage() {
       toast({
           title: "Login Required",
           description: "Please log in or create an account to purchase tickets.",
+          action: <Button onClick={() => router.push('/login')}>Login</Button>,
           variant: "default",
       });
-      router.push('/login');
+      // router.push('/login'); // Removed direct redirect, user clicks button in toast
       return;
     }
 
@@ -173,7 +174,7 @@ export default function EventDetailPage() {
     );
   }
 
-  if (!eventData) { // Handles case where event is not found, or not published (after fetch attempt)
+  if (!eventData) { 
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-background to-secondary/30 p-4 text-center">
          <Info className="h-16 w-16 text-destructive mb-4" />
@@ -200,7 +201,7 @@ export default function EventDetailPage() {
 
       <main className="container mx-auto py-8 px-4 md:px-6">
         <div className="grid lg:grid-cols-3 gap-8">
-          {/* Left Column: Event Image and Basic Info */}
+          
           <div className="lg:col-span-2 space-y-6">
             <Card className="shadow-xl overflow-hidden">
               <div className="relative h-64 md:h-96 w-full">
@@ -240,7 +241,7 @@ export default function EventDetailPage() {
             </Card>
           </div>
 
-          {/* Right Column: Ticket Selection and Purchase */}
+          
           <div className="lg:col-span-1 space-y-6">
             <Card className="shadow-xl sticky top-24">
               <CardHeader>
@@ -335,3 +336,4 @@ export default function EventDetailPage() {
       </footer>
     </div>
   );
+}

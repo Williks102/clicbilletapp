@@ -4,14 +4,13 @@
 import * as React from 'react';
 import { useParams, useRouter } from "next/navigation";
 import { EventForm, type EventFormValues } from "@/components/promoter/EventForm";
-// MOCK_EVENTS and MOCK_TICKET_TYPES removed as we use Firestore
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import type { Event, TicketType } from '@/lib/types';
 import { useAuth } from '@/hooks/useAuth';
-import { getEventBySlugOrId, updateEvent, getTicketTypesForEvent, updateTicketType, addTicketTypeToEvent, deleteTicketTypeFromEvent } from '@/services/eventService'; // Import Firestore services
+import { getEventBySlugOrId, updateEvent, getTicketTypesForEvent, updateTicketType, addTicketTypeToEvent, deleteTicketTypeFromEvent } from '@/services/eventService'; 
 
 export default function EditEventPage() {
   const params = useParams();
@@ -19,7 +18,7 @@ export default function EditEventPage() {
   const { toast } = useToast();
   const { currentUser, loading: authLoading } = useAuth();
 
-  const [isLoading, setIsLoading] = React.useState(true); // For event data loading
+  const [isLoading, setIsLoading] = React.useState(true); 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [initialEventData, setInitialEventData] = React.useState< (Partial<Event> & { ticketTypes?: Partial<TicketType>[] }) | null >(null);
 
@@ -52,7 +51,7 @@ export default function EditEventPage() {
                 const eventTicketTypes = await getTicketTypesForEvent(eventToEdit.id);
                 setInitialEventData({
                     ...eventToEdit,
-                    date: eventToEdit.date ? new Date(eventToEdit.date) : undefined, // Ensure date is a Date object
+                    date: eventToEdit.date ? new Date(eventToEdit.date) : undefined, 
                     ticketTypes: eventTicketTypes.map(tt => ({...tt})),
                 });
             } catch (error) {
@@ -75,7 +74,7 @@ export default function EditEventPage() {
   const handleSubmit = async (values: EventFormValues) => {
     if (!initialEventData || !initialEventData.id || !currentUser || currentUser.role !== 'promoter' || initialEventData.promoterId !== currentUser.id) {
         toast({ title: "Error", description: "Original event data not found or permission denied.", variant: "destructive" });
-        setIsSubmitting(false); // Ensure loading state is reset
+        setIsSubmitting(false); 
         return;
     }
     setIsSubmitting(true);
@@ -87,20 +86,18 @@ export default function EditEventPage() {
             location: values.location,
             description: values.description,
             category: values.category,
-            imageUrl: values.imageUrl || initialEventData.imageUrl, // Keep old if new is empty
+            imageUrl: values.imageUrl || initialEventData.imageUrl, 
             isPublished: values.isPublished,
             slug: values.slug,
-            // promoterId and promoterName should not be changed here
         };
         await updateEvent(initialEventData.id, eventUpdateData);
 
         const existingTicketTypeIds = initialEventData.ticketTypes?.map(tt => tt.id).filter(id => !!id) as string[] || [];
         const submittedTicketTypeIds = values.ticketTypes?.map(tt => tt.id).filter(id => !!id) as string[] || [];
 
-        // Update or Add ticket types
         if (values.ticketTypes) {
             for (const submittedTT of values.ticketTypes) {
-                const { id, ...ttData } = submittedTT; // sold should not be updated here
+                const { id, ...ttData } = submittedTT; 
                 const ttToSave: Omit<TicketType, 'id' | 'eventId' | 'sold'> = {
                     name: ttData.name,
                     price: ttData.price,
@@ -108,31 +105,28 @@ export default function EditEventPage() {
                 };
 
                 if (id && existingTicketTypeIds.includes(id)) {
-                    // Update existing ticket type (cannot update 'sold' from form)
                     const originalTT = initialEventData.ticketTypes?.find(t => t.id === id);
                     await updateTicketType(initialEventData.id!, id, {
                         name: submittedTT.name,
                         price: submittedTT.price,
                         quantity: submittedTT.quantity,
-                        sold: originalTT?.sold || 0, // Preserve original sold count
-                    } as TicketType);
+                        // sold: originalTT?.sold || 0, // 'sold' is managed by system, not form
+                    });
                 } else { 
-                    // Add new ticket type
                     await addTicketTypeToEvent(initialEventData.id!, ttToSave);
                 }
             }
         }
 
-        // Delete ticket types that were removed from the form
         const idsToRemove = existingTicketTypeIds.filter(id => !submittedTicketTypeIds.includes(id));
         for (const idToRemove of idsToRemove) {
-            const originalTT = initialEventData.ticketTypes?.find(t => t.id === idToRemove);
-            if (originalTT && originalTT.sold === 0) {
+            // deleteTicketTypeFromEvent now checks for sales before deleting
+            try {
                 await deleteTicketTypeFromEvent(initialEventData.id!, idToRemove);
-            } else if (originalTT && originalTT.sold && originalTT.sold > 0) {
-                toast({
+            } catch (deleteError: any) {
+                 toast({
                     title: "Info",
-                    description: `Ticket type "${originalTT.name}" was not removed because it has sales.`,
+                    description: deleteError.message || `Could not delete ticket type. It might have sales.`,
                     variant: "default",
                     duration: 5000
                 });
@@ -174,7 +168,7 @@ export default function EditEventPage() {
         </Button>
       <EventForm 
         onSubmit={handleSubmit} 
-        defaultValues={initialEventData as EventFormValues}  // Cast as defaultValues are partial
+        defaultValues={initialEventData as EventFormValues}  
         isEditing={true}
         isLoading={isSubmitting}
       />

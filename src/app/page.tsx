@@ -1,14 +1,12 @@
-
 "use client"; 
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Ticket, Search, ArrowRight, Calendar, MapPin, Heart, Palette, Loader2, AlertTriangle } from "lucide-react"; 
+import { Ticket, Search, ArrowRight, Calendar, MapPin, Heart, Palette, Loader2, AlertTriangle, Facebook, Twitter } from "lucide-react"; 
 import Image from "next/image";
 import Link from "next/link";
-import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData"; // MOCK_CATEGORIES removed
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"; // CardDescription removed as it's not used in this file
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"; 
 import {
   Carousel,
   CarouselContent,
@@ -19,8 +17,9 @@ import {
 import FormattedEventDate from "@/components/FormattedEventDate";
 import { useState, useEffect } from 'react';
 import { getIconComponentByName } from "@/lib/iconMap"; 
-import { getCategories } from '@/services/categoryService'; // Import category service
-import type { EventCategory } from '@/lib/types'; // Import EventCategory type
+import { getCategories } from '@/services/categoryService'; 
+import type { EventCategory, Event as EventType } from '@/lib/types'; // Import EventType
+import { getAllEvents, getTicketTypesForEvent } from '@/services/eventService'; // Import event services
 
 const ClicBillet = ({ size = "default" }: { size?: "default" | "large" | "small"}) => {
   const isSmall = size === "small";
@@ -40,23 +39,16 @@ const ClicBillet = ({ size = "default" }: { size?: "default" | "large" | "small"
   </div>
 )};
 
-// featureItems is defined in the original file but not used directly, keeping it commented or remove if truly unused.
-/*
-const featureItems = [
-  { icon: ShieldCheck, title: "Paiement sécurisé", description: "Transactions cryptées et sécurisées." },
-  { icon: CreditCard, title: "Plusieurs moyens de paiement", description: "Carte bancaire, mobile money." },
-  { icon: Smartphone, title: "E-ticket instantané", description: "Recevez vos billets sur votre mobile." },
-  { icon: Clock, title: "Service 24/7", description: "Support client disponible à tout moment." },
-];
-*/
-
 export default function HomePage() {
-  const publishedEvents = MOCK_EVENTS.filter(event => event.isPublished);
-  
   const [categories, setCategories] = React.useState<EventCategory[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = React.useState(true);
   const [categoryError, setCategoryError] = React.useState<string | null>(null);
   
+  const [allEvents, setAllEvents] = React.useState<EventType[]>([]);
+  const [isLoadingEvents, setIsLoadingEvents] = React.useState(true);
+  const [eventError, setEventError] = React.useState<string | null>(null);
+  const [eventPrices, setEventPrices] = React.useState<Record<string, string | number | null>>({});
+
   const displayCategories = React.useMemo(() => {
     const allCategory = { id: 'all', name: 'Tous', icon: Palette } as EventCategory & { icon: React.ElementType };
     return [
@@ -70,7 +62,6 @@ export default function HomePage() {
 
   const [visibleEvents, setVisibleEvents] = React.useState(3);
   const [isClient, setIsClient] = React.useState(false);
-  const [eventPrices, setEventPrices] = useState<Record<string, number | null>>({});
 
   useEffect(() => {
     setIsClient(true);
@@ -90,16 +81,39 @@ export default function HomePage() {
     };
     fetchInitialCategories();
 
-    const newPrices: Record<string, number | null> = {};
-    publishedEvents.forEach(event => {
-      const ticketsForEvent = MOCK_TICKET_TYPES.filter(ticket => ticket.eventId === event.id && ticket.price > 0);
-      if (ticketsForEvent.length > 0) {
-        newPrices[event.id] = Math.min(...ticketsForEvent.map(ticket => ticket.price));
-      } else {
-        newPrices[event.id] = (Math.floor(Math.random() * 20) + 5) * 1000; // Fallback
+    const fetchEventsAndPrices = async () => {
+      setIsLoadingEvents(true);
+      setEventError(null);
+      try {
+        const fetchedEvents = await getAllEvents();
+        const publishedOnlyEvents = fetchedEvents.filter(event => event.isPublished);
+        setAllEvents(publishedOnlyEvents);
+
+        const prices: Record<string, string | number | null> = {};
+        for (const event of publishedOnlyEvents) {
+          try {
+            const ticketTypes = await getTicketTypesForEvent(event.id);
+            const validTicketTypes = ticketTypes.filter(tt => tt.price > 0);
+            if (validTicketTypes.length > 0) {
+              prices[event.id] = Math.min(...validTicketTypes.map(tt => tt.price));
+            } else {
+              prices[event.id] = null; 
+            }
+          } catch (priceError) {
+            console.error(`Failed to fetch ticket types for event ${event.id}`, priceError);
+            prices[event.id] = 'Error';
+          }
+        }
+        setEventPrices(prices);
+
+      } catch (err) {
+        console.error("Failed to load events for homepage", err);
+        setEventError("Could not load events. Please try again later.");
+      } finally {
+        setIsLoadingEvents(false);
       }
-    });
-    setEventPrices(newPrices);
+    };
+    fetchEventsAndPrices();
 
   }, []); 
 
@@ -145,7 +159,7 @@ export default function HomePage() {
       <section className="py-4 px-4 md:container md:mx-auto relative z-10 border-b">
         {isLoadingCategories && <div className="flex items-center justify-center py-2"><Loader2 className="mr-2 h-5 w-5 animate-spin text-primary" />Chargement des catégories...</div>}
         {categoryError && <div className="text-destructive flex items-center justify-center py-2"><AlertTriangle className="mr-2 h-5 w-5" />{categoryError}</div>}
-        {!isLoadingCategories && !categoryError && displayCategories.length > 1 && ( // Show only if categories loaded and more than "Tous"
+        {!isLoadingCategories && !categoryError && displayCategories.length > 1 && ( 
           <div className="flex space-x-2 overflow-x-auto pb-2">
             {displayCategories.map((category, index) => {
               const IconComponent = category.icon;
@@ -157,7 +171,7 @@ export default function HomePage() {
                 className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-medium shadow-md
                   ${index === 0 ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-card text-card-foreground hover:bg-secondary/80 border border-border'}`}
               >
-                <Link href={`/buyer?category=${category.id}`}>
+                <Link href={`/buyer?category=${category.id === 'all' ? 'all' : category.name}`}> {/* Ensure 'all' maps to a valid filter or adjust buyer page */}
                   {IconComponent && <IconComponent className="mr-2 h-4 w-4" />}
                   {category.name}
                 </Link>
@@ -176,16 +190,28 @@ export default function HomePage() {
             Découvrez et réservez les meilleurs événements en Côte d&apos;Ivoire
           </p>
         </div>
-        {publishedEvents.length > 0 ? (
+        {isLoadingEvents && (
+            <div className="flex justify-center items-center py-12">
+              <Loader2 className="h-12 w-12 animate-spin text-white" />
+              <p className="ml-4 text-white">Chargement des événements...</p>
+            </div>
+        )}
+        {eventError && (
+            <div className="text-center py-10 text-white">
+                <AlertTriangle className="h-12 w-12 mx-auto mb-4" />
+                <p className="text-lg">{eventError}</p>
+            </div>
+        )}
+        {!isLoadingEvents && !eventError && allEvents.length > 0 ? (
             <Carousel
               opts={{
                 align: "start",
-                loop: isClient && publishedEvents.length > visibleEvents, 
+                loop: isClient && allEvents.length > visibleEvents, 
               }}
               className="w-full max-w-xs sm:max-w-2xl md:max-w-4xl lg:max-w-6xl mx-auto"
             >
               <CarouselContent className="-ml-4">
-                {publishedEvents.map((event) => (
+                {allEvents.map((event) => (
                   <CarouselItem key={event.id} className="pl-4 md:basis-1/2 lg:basis-1/3">
                     <div className="p-1">
                       <Card className="overflow-hidden shadow-lg w-full transform transition-all hover:scale-105 bg-card">
@@ -205,12 +231,12 @@ export default function HomePage() {
                              <MapPin className="h-4 w-4 mr-2" />
                              {event.location}
                            </div>
-                           <p className="text-lg font-bold text-primary pt-1">
-                              {eventPrices[event.id] !== null && eventPrices[event.id] !== undefined ? (
-                                `À partir de ${eventPrices[event.id]?.toLocaleString()} FCFA`
-                              ) : (
-                                isClient ? 'Prix en chargement...' : 'Prix non disponible'
-                              )}
+                            <p className="text-lg font-bold text-primary pt-1">
+                              {isLoadingEvents || !isClient ? 'Prix en chargement...' :
+                                (eventPrices[event.id] !== null && eventPrices[event.id] !== undefined && typeof eventPrices[event.id] === 'number'
+                                  ? `À partir de ${eventPrices[event.id]?.toLocaleString()} FCFA`
+                                  : (eventPrices[event.id] === 'Error' ? 'Erreur prix' : 'Prix non disponible'))
+                              }
                             </p>
                          </CardContent>
                          <CardFooter className="p-4">
@@ -223,7 +249,7 @@ export default function HomePage() {
                   </CarouselItem>
                 ))}
               </CarouselContent>
-              {isClient && publishedEvents.length > visibleEvents && (
+              {isClient && allEvents.length > visibleEvents && (
                 <>
                   <CarouselPrevious className="absolute left-[-16px] top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/50 border-none sm:left-[-20px]" />
                   <CarouselNext className="absolute right-[-16px] top-1/2 -translate-y-1/2 text-white bg-black/30 hover:bg-black/50 border-none sm:right-[-20px]" />
@@ -231,37 +257,22 @@ export default function HomePage() {
               )}
             </Carousel>
           ) : (
-             <div className="text-center py-10 text-white">
-                <p className="text-lg">Aucun événement à afficher pour le moment.</p>
-             </div>
+             !isLoadingEvents && !eventError && (
+                <div className="text-center py-10 text-white">
+                    <Ticket className="h-12 w-12 mx-auto mb-4" />
+                    <p className="text-lg">Aucun événement à afficher pour le moment.</p>
+                </div>
+             )
           )}
       </section>
-
-      {/* Features Section placeholder - content can be re-added based on final design */}
-      {/* 
-      <section className="py-12 md:py-16 bg-secondary/30">
-        <div className="container mx-auto px-4 md:px-6">
-          <h2 className="text-3xl font-bold text-center text-foreground mb-10">Pourquoi choisir PassPro ?</h2>
-          ... feature items mapping ...
-        </div>
-      </section>
-      */}
       
-      {/* Promoter CTA - "Vous organisez des événements ?" section placeholder - content can be re-added */}
-      {/*
-      <section className="bg-card py-12 px-4 text-center mt-0 shadow-lg rounded-lg md:mx-auto md:max-w-5xl md:my-12">
-        ... promoter CTA content ...
-      </section>
-      */}
-
       <footer className="container mx-auto py-12 px-4 md:px-6 border-t mt-auto text-center md:text-left">
-        {/* Footer content remains largely the same, verify links */}
         <div className="flex flex-col items-center md:items-start mb-8">
           <ClicBillet size="small" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           <div>
-            <h4 className="font-semibold text-foreground mb-3">PassPro</h4>
+            <h4 className="font-semibold text-foreground mb-3">ClicBillet</h4> {/* Changed from PassPro */}
             <ul className="space-y-2">
               <li><Link href="/about" className="text-sm text-muted-foreground hover:text-primary">À Propos</Link></li>
               <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Carrières</Link></li>
@@ -272,7 +283,7 @@ export default function HomePage() {
             <h4 className="font-semibold text-foreground mb-3">Support</h4>
             <ul className="space-y-2">
               <li><Link href="/faq" className="text-sm text-muted-foreground hover:text-primary">Aide / FAQ</Link></li>
-              <li><Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">Contactez-nous</Link></li>
+              <li><Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">Contactez-nous</Link></li> {/* Assuming /contact exists or will */}
               <li><Link href="/cgv" className="text-sm text-muted-foreground hover:text-primary">CGV</Link></li>
               <li><Link href="/confidentiality" className="text-sm text-muted-foreground hover:text-primary">Confidentialité</Link></li>
             </ul>
@@ -280,14 +291,19 @@ export default function HomePage() {
           <div>
             <h4 className="font-semibold text-foreground mb-3">Pour les Promoteurs</h4>
             <ul className="space-y-2">
-              <li><Link href="/promoter" className="text-sm text-muted-foreground hover:text-primary">PassPro Business</Link></li>
+              <li><Link href="/promoter" className="text-sm text-muted-foreground hover:text-primary">ClicBillet Business</Link></li> {/* Changed from PassPro */}
               <li><Link href="/promoter/events/create" className="text-sm text-muted-foreground hover:text-primary">Créer un événement</Link></li>
               <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Tarifs</Link></li>
             </ul>
           </div>
           <div>
             <h4 className="font-semibold text-foreground mb-3">Suivez-nous</h4>
-            {/* Social media links */}
+            {/* Social media links placeholder */}
+            <div className="flex space-x-3">
+                <Link href="#" className="text-muted-foreground hover:text-primary"><Facebook className="h-5 w-5"/></Link>
+                <Link href="#" className="text-muted-foreground hover:text-primary"><Heart className="h-5 w-5"/></Link> {/* Placeholder for Instagram */}
+                <Link href="#" className="text-muted-foreground hover:text-primary"><Twitter className="h-5 w-5"/></Link>
+            </div>
           </div>
         </div>
         <div className="text-center pt-8 border-t border-border">

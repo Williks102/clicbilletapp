@@ -1,0 +1,115 @@
+
+import { db } from '@/lib/firebase';
+import type { Order, TicketType } from '@/lib/types';
+import { 
+  collection, 
+  doc, 
+  addDoc, 
+  getDoc, 
+  getDocs, 
+  updateDoc, 
+  query, 
+  where,
+  runTransaction,
+  Timestamp,
+  orderBy
+} from 'firebase/firestore';
+
+const ORDERS_COLLECTION = 'orders';
+const EVENTS_COLLECTION = 'events'; // Needed for ticket type subcollection path
+const TICKET_TYPES_COLLECTION = 'ticketTypes';
+
+// Helper to convert Firestore Timestamps in orders if needed
+const orderToClient = (orderData: any): Order => {
+  return {
+    ...orderData,
+    orderDate: orderData.orderDate instanceof Timestamp ? orderData.orderDate.toDate().toISOString() : orderData.orderDate,
+  } as Order;
+};
+
+const orderToServer = (orderData: Omit<Order, 'id'>): any => {
+  const data = { ...orderData };
+  if (data.orderDate && typeof data.orderDate === 'string') {
+    data.orderDate = Timestamp.fromDate(new Date(data.orderDate));
+  } else if (data.orderDate && data.orderDate instanceof Date) {
+     data.orderDate = Timestamp.fromDate(data.orderDate);
+  }
+  return data;
+};
+
+
+export async function addOrder(orderData: Omit<Order, 'id'>): Promise<Order> {
+  try {
+    const orderRef = await addDoc(collection(db, ORDERS_COLLECTION), orderToServer(orderData));
+    return { id: orderRef.id, ...orderData };
+  } catch (error) {
+    console.error("Error adding order: ", error);
+    throw error;
+  }
+}
+
+export async function getOrderById(orderId: string): Promise<Order | null> {
+  try {
+    const orderDocRef = doc(db, ORDERS_COLLECTION, orderId);
+    const orderDoc = await getDoc(orderDocRef);
+    if (orderDoc.exists()) {
+      return orderToClient({ id: orderDoc.id, ...orderDoc.data() });
+    }
+    return null;
+  } catch (error) {
+    console.error("Error fetching order by ID: ", error);
+    throw error;
+  }
+}
+
+export async function getOrdersByBuyerId(buyerId: string): Promise<Order[]> {
+  try {
+    const ordersCollection = collection(db, ORDERS_COLLECTION);
+    const q = query(ordersCollection, where("buyerId", "==", buyerId), orderBy("orderDate", "desc"));
+    const orderSnapshot = await getDocs(q);
+    return orderSnapshot.docs.map(doc => orderToClient({ id: doc.id, ...doc.data() }));
+  } catch (error) {
+    console.error("Error fetching orders by buyer ID: ", error);
+    throw error;
+  }
+}
+
+// Function to update sold count for a specific ticket type
+export async function updateTicketSoldCount(eventId: string, ticketTypeId: string, quantitySold: number): Promise<void> {
+  const ticketTypeRef = doc(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION, ticketTypeId);
+
+  try {
+    await runTransaction(db, async (transaction) => {
+      const ticketTypeSnap = await transaction.get(ticketTypeRef);
+      if (!ticketTypeSnap.exists()) {
+        throw new Error(`Ticket type ${ticketTypeId} does not exist for event ${eventId}.`);
+      }
+      const currentSold = ticketTypeSnap.data().sold || 0;
+      const newSold = currentSold + quantitySold;
+      
+      // Optional: Add a check here to ensure newSold doesn't exceed total quantity if needed,
+      // though this should ideally be checked before calling this function.
+      // const totalQuantity = ticketTypeSnap.data().quantity;
+      // if (newSold > totalQuantity) {
+      //   throw new Error("Cannot sell more tickets than available.");
+      // }
+
+      transaction.update(ticketTypeRef, { sold: newSold });
+    });
+  } catch (error) {
+    console.error(`Error updating sold count for ticket type ${ticketTypeId}:`, error);
+    throw error;
+  }
+}
+
+export async function getAllOrders(): Promise<Order[]> {
+  try {
+    const ordersCollection = collection(db, ORDERS_COLLECTION);
+    const q = query(ordersCollection, orderBy("orderDate", "desc"));
+    const orderSnapshot = await getDocs(q);
+    return orderSnapshot.docs.map(doc => orderToClient({ id: doc.id, ...doc.data() }));
+  } catch (error) {
+    console.error("Error fetching all orders: ", error);
+    throw error;
+  }
+}

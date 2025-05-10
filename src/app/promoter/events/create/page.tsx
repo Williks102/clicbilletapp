@@ -5,13 +5,12 @@ import * as React from 'react';
 import { useRouter } from "next/navigation";
 import Link from 'next/link';
 import { EventForm, type EventFormValues } from "@/components/promoter/EventForm";
-import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData"; // MOCK_USERS removed
 import { useToast } from "@/hooks/use-toast";
 import type { Event, TicketType } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { useAuth } from '@/hooks/useAuth'; // Import useAuth
-import { addEvent, addTicketTypesForEvent } from '@/services/eventService'; // Import Firestore services
+import { useAuth } from '@/hooks/useAuth';
+import { addEvent, addTicketTypesForEvent } from '@/services/eventService'; 
 
 export default function CreateEventPage() {
   const router = useRouter();
@@ -38,7 +37,7 @@ export default function CreateEventPage() {
             description: "Promoter information not found or invalid. Cannot create event.",
             variant: "destructive",
         });
-        setIsSubmitting(false); // Ensure loading state is reset
+        setIsSubmitting(false); 
         return;
     }
     setIsSubmitting(true);
@@ -57,7 +56,7 @@ export default function CreateEventPage() {
         slug: values.slug,
       };
 
-      const createdEvent = await addEvent(newEventData, currentUser.name); // Pass promoterName
+      const createdEvent = await addEvent(newEventData, currentUser.name || 'Unknown Promoter'); 
 
       if (values.ticketTypes && values.ticketTypes.length > 0) {
         const ticketTypesToAdd: Omit<TicketType, 'id' | 'eventId' | 'sold'>[] = values.ticketTypes.map(tt => ({
@@ -69,7 +68,7 @@ export default function CreateEventPage() {
       } else {
           toast({
               title: "Warning",
-              description: `Event "${values.name}" created, but no ticket types were defined. You can add them by editing the event.`,
+              description: `Event "${createdEvent.name}" created, but no ticket types were defined. You can add them by editing the event.`,
               variant: "default",
               duration: 7000,
           });
@@ -115,9 +114,8 @@ export default function CreateEventPage() {
     );
   }
 
-  // currentUser might be null if not logged in or role mismatch, handled by useEffect redirect
   if (!currentUser || currentUser.role !== 'promoter') {
-     return null; // Or a more specific "Access Denied" component
+     return null; 
   }
 
 

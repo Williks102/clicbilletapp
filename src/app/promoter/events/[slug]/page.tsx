@@ -1,10 +1,10 @@
+
 "use client";
 
 import * as React from 'react'; 
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,62 +19,65 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Progress } from '@/components/ui/progress';
+import type { Event as EventType, TicketType } from '@/lib/types'; // Renamed Event to EventType to avoid conflict
+import { getEventBySlugOrId, getTicketTypesForEvent } from '@/services/eventService';
+import { useAuth } from '@/hooks/useAuth';
 
 
 export default function PromoterEventDetailsPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
+  const { currentUser, loading: authLoading } = useAuth();
 
-  const [isLoading, setIsLoading] = React.useState(true);
+  const [isLoadingPage, setIsLoadingPage] = React.useState(true);
+  const [event, setEvent] = React.useState<EventType | null>(null);
+  const [ticketTypes, setTicketTypes] = React.useState<TicketType[]>([]);
   
-  // Ensure slug is a string
   const slug = typeof params.slug === 'string' ? params.slug : undefined;
 
-  const event = React.useMemo(() => {
-    if (!slug) return undefined;
-    return MOCK_EVENTS.find((e) => e.slug === slug || e.id === slug);
-  }, [slug]);
-
-  // Reactive ticket types for dynamic updates
-  const [dynamicTicketTypes, setDynamicTicketTypes] = React.useState(() => {
-    if (!event) return [];
-    return MOCK_TICKET_TYPES.filter(tt => tt.eventId === event.id);
-  });
-
   React.useEffect(() => {
-    if (event) {
-      const currentEventTickets = MOCK_TICKET_TYPES.filter(tt => tt.eventId === event.id);
-      setDynamicTicketTypes(currentEventTickets);
+    if (authLoading) return;
+
+    if (!currentUser || currentUser.role !== 'promoter') {
+        toast({ title: "Access Denied", description: "You must be a promoter to view event details.", variant: "destructive" });
+        router.push("/login");
+        setIsLoadingPage(false);
+        return;
     }
-  }, [event, MOCK_TICKET_TYPES]); // Re-run if MOCK_TICKET_TYPES changes (e.g. after adding one on another page and navigating back)
 
-
-  React.useEffect(() => {
     if (slug) { 
-      setTimeout(() => {
-          if (!event) {
-              toast({
-                  title: "Error",
-                  description: "Event not found.",
-                  variant: "destructive",
-              });
-              router.push("/promoter/events");
-          }
-          setIsLoading(false);
-      }, 300); 
-    } else if (params.slug) { 
-        toast({
-            title: "Error",
-            description: "Invalid event identifier.",
-            variant: "destructive",
-        });
+      const fetchEventData = async () => {
+        try {
+            const fetchedEvent = await getEventBySlugOrId(slug);
+            if (!fetchedEvent || fetchedEvent.promoterId !== currentUser.id) {
+                toast({ title: "Error", description: "Event not found or you do not have permission.", variant: "destructive" });
+                router.push("/promoter/events");
+                setEvent(null);
+            } else {
+                setEvent(fetchedEvent);
+                const fetchedTicketTypes = await getTicketTypesForEvent(fetchedEvent.id);
+                setTicketTypes(fetchedTicketTypes);
+            }
+        } catch (error) {
+            console.error("Error fetching event details for promoter:", error);
+            toast({ title: "Error", description: "Could not load event details.", variant: "destructive" });
+            router.push("/promoter/events");
+            setEvent(null);
+        } finally {
+            setIsLoadingPage(false);
+        }
+      };
+      fetchEventData();
+    } else { 
+        toast({ title: "Error", description: "Invalid event identifier.", variant: "destructive" });
         router.push("/promoter/events");
-        setIsLoading(false);
+        setIsLoadingPage(false);
     }
-  }, [slug, event, router, toast, params.slug]);
+  }, [slug, router, toast, currentUser, authLoading]);
 
-  if (isLoading) {
+
+  if (isLoadingPage || authLoading) {
     return (
       <div className="flex items-center justify-center min-h-[calc(100vh-8rem)]">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -86,7 +89,7 @@ export default function PromoterEventDetailsPage() {
   if (!event) {
     return (
          <div className="text-center py-10">
-            <p className="text-xl text-destructive">Event not found.</p>
+            <p className="text-xl text-destructive">Event not found or access denied.</p>
             <Button asChild variant="link" className="mt-4">
                 <Link href="/promoter/events">
                     <ArrowLeft className="mr-2 h-4 w-4" /> Back to My Events
@@ -96,9 +99,9 @@ export default function PromoterEventDetailsPage() {
     );
   }
 
-  const totalSold = dynamicTicketTypes.reduce((sum, tt) => sum + tt.sold, 0);
-  const totalCapacity = dynamicTicketTypes.reduce((sum, tt) => sum + tt.quantity, 0);
-  const totalRevenue = dynamicTicketTypes.reduce((sum, tt) => sum + (tt.sold * tt.price), 0);
+  const totalSold = ticketTypes.reduce((sum, tt) => sum + tt.sold, 0);
+  const totalCapacity = ticketTypes.reduce((sum, tt) => sum + tt.quantity, 0);
+  const totalRevenue = ticketTypes.reduce((sum, tt) => sum + (tt.sold * tt.price), 0);
   const overallProgress = totalCapacity > 0 ? (totalSold / totalCapacity) * 100 : 0;
 
   return (
@@ -140,7 +143,7 @@ export default function PromoterEventDetailsPage() {
               <span>{event.location}</span>
             </div>
             <div className="flex items-center text-muted-foreground">
-              <Users className="h-5 w-5 mr-3 text-primary" /> {/* Assuming Users is a suitable icon for category */}
+              <Users className="h-5 w-5 mr-3 text-primary" /> 
               <span>Category: {event.category}</span>
             </div>
             <CardDescription className="text-base leading-relaxed whitespace-pre-line">{event.description}</CardDescription>
@@ -162,11 +165,15 @@ export default function PromoterEventDetailsPage() {
                     <CardTitle className="text-2xl">${totalRevenue.toLocaleString()}</CardTitle>
                 </CardHeader>
             </Card>
-            <Button className="w-full" variant="outline">
-                <BarChart3 className="mr-2 h-4 w-4"/> View Detailed Analytics
+            <Button className="w-full" variant="outline" asChild>
+                <Link href={`/promoter/analytics?eventId=${event.id}`}>
+                   <BarChart3 className="mr-2 h-4 w-4"/> View Detailed Analytics
+                </Link>
             </Button>
-            <Button className="w-full">
-                <QrCode className="mr-2 h-4 w-4"/> Start Ticket Scanning
+            <Button className="w-full" asChild>
+                <Link href={`/promoter/scan?eventId=${event.id}`}>
+                    <QrCode className="mr-2 h-4 w-4"/> Start Ticket Scanning
+                </Link>
             </Button>
           </div>
         </CardContent>
@@ -178,7 +185,7 @@ export default function PromoterEventDetailsPage() {
           <CardDescription>Manage ticket types for this event and monitor their sales.</CardDescription>
         </CardHeader>
         <CardContent>
-          {dynamicTicketTypes.length > 0 ? (
+          {ticketTypes.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -190,7 +197,7 @@ export default function PromoterEventDetailsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {dynamicTicketTypes.map((tt) => {
+                {ticketTypes.map((tt) => {
                   const progress = tt.quantity > 0 ? (tt.sold / tt.quantity) * 100 : 0;
                   return (
                     <TableRow key={tt.id}>
