@@ -4,7 +4,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Ticket, Search, ArrowRight, Calendar, MapPin, Heart, Film, Music, Users as TheatreIcon, Sparkles, CalendarDays, Users, BarChart3, ShieldCheck, CreditCard, Smartphone, Clock, Phone, Mail, Facebook, Twitter, Instagram } from "lucide-react"; 
+import { Ticket, Search, ArrowRight, Calendar, MapPin, Heart, Film, Music, Users as TheatreIcon, Sparkles, CalendarDays, Users, BarChart3, ShieldCheck, CreditCard, Smartphone, Clock, Phone, Mail, Facebook, Twitter, Instagram, Dribbble, LayoutDashboard, Palette } from "lucide-react"; 
 import Image from "next/image";
 import Link from "next/link";
 import { MOCK_EVENTS, MOCK_CATEGORIES } from "@/lib/mockData";
@@ -18,10 +18,11 @@ import {
   CarouselPrevious,
 } from "@/components/ui/carousel"
 import FormattedEventDate from "@/components/FormattedEventDate";
-import { useState, useEffect } from 'react'; // Added useState and useEffect
+import { useState, useEffect } from 'react';
+import { getIconComponentByName } from "@/lib/iconMap"; // Added import
 
-// Temporary logo component
-const PassProLogo = ({ size = "default" }: { size?: "default" | "large" | "small"}) => {
+// Logo component
+const ClicBillet = ({ size = "default" }: { size?: "default" | "large" | "small"}) => {
   const isSmall = size === "small";
   const iconSize = isSmall ? 24 : 32;
   const textSize = isSmall ? "xl" : "2xl";
@@ -34,17 +35,10 @@ const PassProLogo = ({ size = "default" }: { size?: "default" | "large" | "small
       <rect x="45" y="60" width="10" height="10" fill="currentColor"/>
       <path d="M60 30 H 90 V 70 H 60 Z M 65 35 V 65 M 77.5 35 V 65 M 65 50 H 77.5" stroke="currentColor" strokeWidth="5" fill="none"/>
     </svg>
-    <span className={`font-bold text-foreground ${isSmall ? 'text-lg' : textSize}`}>PASS</span>
-    <span className={`font-bold text-primary ${isSmall ? 'text-lg' : textSize}`}>PRO</span>
+    <span className={`font-bold text-foreground ${isSmall ? 'text-lg' : textSize}`}>CLIC</span>
+    <span className={`font-bold text-primary ${isSmall ? 'text-lg' : textSize}`}>BILLET</span>
   </div>
 )};
-
-const categoryIcons = {
-  "Music Concerts": Music,
-  "Film Festivals": Film,
-  "Theatre Shows": TheatreIcon,
-  "Art Exhibitions": Sparkles,
-};
 
 const featureItems = [
   {
@@ -73,10 +67,15 @@ const featureItems = [
 export default function HomePage() {
   const publishedEvents = MOCK_EVENTS.filter(event => event.isPublished);
   
-  const displayCategories = [
-    { id: 'all', name: 'Tous', icon: null }, 
-    ...MOCK_CATEGORIES.map(c => ({ ...c, icon: categoryIcons[c.name as keyof typeof categoryIcons] || Ticket}))
-  ];
+  const displayCategories = React.useMemo(() => [
+    { id: 'all', name: 'Tous', icon: Palette }, // Using Palette as a generic "All" icon
+    ...MOCK_CATEGORIES.map(c => ({ 
+        id: c.id, 
+        name: c.name, 
+        icon: getIconComponentByName(c.iconName) || Ticket // Fallback to Ticket icon
+    }))
+  ], []);
+
 
   const [visibleEvents, setVisibleEvents] = React.useState(3);
   const [isClient, setIsClient] = React.useState(false);
@@ -90,11 +89,13 @@ export default function HomePage() {
       newPrices[event.id] = (Math.floor(Math.random() * 20) + 5) * 1000;
     });
     setEventPrices(newPrices);
+    setIsClient(true); // Set isClient to true after initial mount
   }, []); // Empty dependency array ensures this runs once on mount (client-side)
 
 
   React.useEffect(() => {
-    setIsClient(true);
+    if (!isClient) return; // Only run resize listener on client
+
     const updateVisibleEvents = () => {
       if (window.innerWidth < 768) {
         setVisibleEvents(1);
@@ -108,14 +109,14 @@ export default function HomePage() {
     updateVisibleEvents();
     window.addEventListener('resize', updateVisibleEvents);
     return () => window.removeEventListener('resize', updateVisibleEvents);
-  }, []);
+  }, [isClient]);
 
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <header className="p-4 flex justify-between items-center bg-card shadow-sm sticky top-0 z-50 md:px-8">
         <Link href="/">
-          <PassProLogo />
+          <ClicBillet />
         </Link>
         <div className="flex items-center gap-2">
           <div className="relative">
@@ -136,7 +137,9 @@ export default function HomePage() {
 
       <section className="py-4 px-4 md:container md:mx-auto relative z-10 border-b">
         <div className="flex space-x-2 overflow-x-auto pb-2">
-          {displayCategories.map((category, index) => (
+          {displayCategories.map((category, index) => {
+            const IconComponent = category.icon;
+            return (
             <Button
               key={category.id}
               variant={index === 0 ? "default" : "secondary"} 
@@ -145,11 +148,11 @@ export default function HomePage() {
                 ${index === 0 ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-card text-card-foreground hover:bg-secondary/80 border border-border'}`}
             >
               <Link href={`/buyer?category=${category.id}`}>
-                {category.icon && <category.icon className="mr-2 h-4 w-4" />}
+                {IconComponent && <IconComponent className="mr-2 h-4 w-4" />}
                 {category.name}
               </Link>
             </Button>
-          ))}
+          )})}
         </div>
       </section>
       
@@ -195,7 +198,7 @@ export default function HomePage() {
                               {eventPrices[event.id] !== null && eventPrices[event.id] !== undefined ? (
                                 `À partir de ${eventPrices[event.id]} FCFA`
                               ) : (
-                                'Prix non disponible' // Or "Loading price..." if you prefer
+                                isClient ? 'Prix en chargement...' : 'Prix non disponible'
                               )}
                             </p>
                          </CardContent>
@@ -293,7 +296,7 @@ export default function HomePage() {
 
       <footer className="container mx-auto py-12 px-4 md:px-6 border-t mt-auto text-center md:text-left">
         <div className="flex flex-col items-center md:items-start mb-8">
-          <PassProLogo size="small" />
+          <ClicBillet size="small" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           <div>
@@ -307,10 +310,10 @@ export default function HomePage() {
           <div>
             <h4 className="font-semibold text-foreground mb-3">Support</h4>
             <ul className="space-y-2">
-              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Aide / FAQ</Link></li>
-              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Contactez-nous</Link></li>
-              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">CGV</Link></li>
-              <li><Link href="#" className="text-sm text-muted-foreground hover:text-primary">Confidentialité</Link></li>
+              <li><Link href="/faq" className="text-sm text-muted-foreground hover:text-primary">Aide / FAQ</Link></li>
+              <li><Link href="/contact" className="text-sm text-muted-foreground hover:text-primary">Contactez-nous</Link></li>
+              <li><Link href="/cgv" className="text-sm text-muted-foreground hover:text-primary">CGV</Link></li>
+              <li><Link href="/confidentiality" className="text-sm text-muted-foreground hover:text-primary">Confidentialité</Link></li>
             </ul>
           </div>
           <div>
@@ -324,8 +327,10 @@ export default function HomePage() {
           <div>
             <h4 className="font-semibold text-foreground mb-3">Suivez-nous</h4>
             <div className="flex space-x-4 justify-center md:justify-start">
-              <Link href="#" className="text-muted-foreground hover:text-primary"><Phone className="h-5 w-5" /></Link>
-              <Link href="#" className="text-muted-foreground hover:text-primary"><Mail className="h-5 w-5" /></Link>
+             <Link href="tel:+2250702490277" className="text-muted-foreground hover:text-primary">
+                 <Phone className="h-5 w-5" />
+             </Link>
+              <Link href="mailito:clicbillet.com" className="text-muted-foreground hover:text-primary"><Mail className="h-5 w-5" /></Link>
               <Link href="#" className="text-muted-foreground hover:text-primary"><Facebook className="h-5 w-5" /></Link>
               <Link href="#" className="text-muted-foreground hover:text-primary"><Twitter className="h-5 w-5" /></Link>
               <Link href="#" className="text-muted-foreground hover:text-primary"><Instagram className="h-5 w-5" /></Link>
@@ -333,10 +338,9 @@ export default function HomePage() {
           </div>
         </div>
         <div className="text-center pt-8 border-t border-border">
-          <p className="text-sm text-muted-foreground">&copy; {new Date().getFullYear()} PassPro. Tous droits réservés.</p>
+          <p className="text-sm text-muted-foreground">&copy; {new Date().getFullYear()} <ClicBillet size="small"></ClicBillet>. Tous droits réservés.</p>
         </div>
       </footer>
     </div>
   );
 }
-

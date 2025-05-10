@@ -29,6 +29,7 @@ import { MOCK_CATEGORIES } from "@/lib/mockData";
 import { cn } from "@/lib/utils";
 import type { Event } from '@/lib/types';
 import Image from 'next/image';
+import { getIconComponentByName } from '@/lib/iconMap'; // Added import
 
 
 export const eventFormSchema = z.object({
@@ -106,7 +107,6 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
     if (file) {
       if (!file.type.startsWith("image/")) {
         form.setError("imageUrl", { type: "manual", message: "Please select an image file (PNG, JPG, GIF, WebP)." });
-        // Keep existing preview on error, or clear if desired: setImagePreview(null);
         setUploadedFileName(null);
         return;
       }
@@ -130,8 +130,6 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
       }
       reader.readAsDataURL(file);
     }
-    // If no file is selected (e.g., user cancels file dialog), existing imageUrl (if any) remains.
-    // To clear, user would need a separate "clear" button or re-upload.
   };
 
 
@@ -194,7 +192,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                           )}
                         >
                           {field.value ? (
-                            format(field.value, "PPP p") // Added time format 'p'
+                            format(field.value, "PPP p") 
                           ) : (
                             <span>Pick a date and time</span>
                           )}
@@ -212,7 +210,6 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                         }
                         initialFocus
                       />
-                       {/* Basic time picker - for more advanced, use a dedicated library */}
                       <div className="p-2 border-t">
                         <Input
                           type="time"
@@ -278,12 +275,17 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {MOCK_CATEGORIES.map(category => (
-                        <SelectItem key={category.id} value={category.name}>
-                           {category.icon && <category.icon className="inline-block mr-2 h-4 w-4 text-muted-foreground" />}
-                          {category.name}
-                        </SelectItem>
-                      ))}
+                      {MOCK_CATEGORIES.map(category => {
+                        const IconComponent = getIconComponentByName(category.iconName);
+                        return (
+                          <SelectItem key={category.id} value={category.name}>
+                            <div className="flex items-center">
+                              {IconComponent && <IconComponent className="inline-block mr-2 h-4 w-4 text-muted-foreground" />}
+                              {category.name}
+                            </div>
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                   <FormMessage />
@@ -310,7 +312,6 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                       accept="image/png, image/jpeg, image/gif, image/webp"
                       onChange={(e) => {
                         handleFileChange(e);
-                        // RHF's field.onChange is implicitly handled by form.setValue in handleFileChange
                       }}
                       className="block w-full text-sm text-muted-foreground
                         file:mr-4 file:py-2 file:px-4
@@ -326,7 +327,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                     </FormDescription>
                   )}
                   {imagePreview && (
-                    <div className="mt-4 relative w-full aspect-[16/9] rounded-md overflow-hidden border"> {/* Common aspect ratio */}
+                    <div className="mt-4 relative w-full aspect-[16/9] rounded-md overflow-hidden border">
                        <Image src={imagePreview} alt="Event image preview" layout="fill" objectFit="cover" data-ai-hint="event poster" />
                     </div>
                   )}
@@ -374,5 +375,3 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
     </Card>
   );
 }
-
-    

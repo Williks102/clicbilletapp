@@ -1,13 +1,19 @@
+
 import type { User, Event, TicketType, Order, EventCategory } from './types';
-import { Music, Film, Drama,Palette, Users as UsersIcon, ShoppingBag, Settings, BarChart3, CalendarDays, PlusCircle, ScanLine, Search, Ticket as TicketIcon, History, LayoutDashboard, UserCircle, LogOut } from 'lucide-react';
+import { Users as UsersIcon, ShoppingBag, Settings, BarChart3, CalendarDays, PlusCircle, ScanLine, Search, Ticket as TicketIcon, History, LayoutDashboard, UserCircle, LogOut, Shapes } from 'lucide-react'; // Added Shapes
+
+// Note: Actual LucideIcon components (Music, Film etc.) are not directly imported here anymore for MOCK_CATEGORIES.
+// They will be resolved using getIconComponentByName from iconMap.ts where needed.
 
 export const MOCK_CATEGORIES: EventCategory[] = [
-  { id: 'music', name: 'Music Concerts', icon: Music },
-  { id: 'film', name: 'Film Festivals', icon: Film },
-  { id: 'theatre', name: 'Theatre Shows', icon: Drama },
-  { id: 'art', name: 'Art Exhibitions', icon: Palette },
+  { id: 'music-concerts', name: 'Music Concerts', iconName: 'Music' },
+  { id: 'film-festivals', name: 'Film Festivals', iconName: 'Film' },
+  { id: 'theatre-shows', name: 'Theatre Shows', iconName: 'Drama' },
+  { id: 'art-exhibitions', name: 'Art Exhibitions', iconName: 'Palette' },
+  { id: 'sports', name: 'Sports', iconName: 'Goal' },
+  { id: 'conferences', name: 'Conferences', iconName: 'Building2' },
 ];
-
+  
 export const MOCK_USERS: User[] = [
   { id: 'admin1', name: 'Admin User', email: 'admin@eventconnect.com', role: 'admin', avatarUrl: 'https://picsum.photos/seed/admin1/100/100' },
   { id: 'promoter1', name: 'Event Promoter Alice', email: 'alice@events.com', role: 'promoter', avatarUrl: 'https://picsum.photos/seed/promoter1/100/100' },
@@ -94,6 +100,7 @@ export const ADMIN_DASHBOARD_CONFIG: { sidebarNav: NavItem[] } = {
     { title: 'Overview', href: '/admin', icon: LayoutDashboard },
     { title: 'User Management', href: '/admin/users', icon: UsersIcon },
     { title: 'Event Management', href: '/admin/events', icon: CalendarDays },
+    { title: 'Category Management', href: '/admin/categories', icon: Shapes },
     { title: 'Platform Settings', href: '/admin/settings', icon: Settings },
   ],
 };
@@ -112,14 +119,14 @@ export const PROMOTER_DASHBOARD_CONFIG: { sidebarNav: NavItem[] } = {
 export const BUYER_DASHBOARD_CONFIG: { sidebarNav: NavItem[] } = {
   sidebarNav: [
     { title: 'Discover Events', href: '/buyer', icon: Search },
-    { title: 'My Tickets', href: '/buyer/tickets', icon: TicketIcon },
+    { title: 'My Tickets', href: '/buyer/tickets', icon: TicketIcon }, // Assuming this page will be created
     { title: 'Order History', href: '/buyer/orders', icon: History },
-    { title: 'Profile', href: '/buyer/profile', icon: UserCircle },
+    { title: 'Profile', href: '/buyer/profile', icon: UserCircle }, // Assuming this page will be created
   ],
 };
 
 export const USER_MENU_CONFIG: NavItem[] = [
-    { title: 'Profile', href: '#', icon: UserCircle },
-    { title: 'Settings', href: '#', icon: Settings },
-    { title: 'Logout', href: '#', icon: LogOut },
+    { title: 'Profile', href: '#', icon: UserCircle }, // Needs actual links per role
+    { title: 'Settings', href: '#', icon: Settings }, // Needs actual links per role
+    { title: 'Logout', href: '/login', icon: LogOut }, // Logout typically clears session and redirects to login
 ];

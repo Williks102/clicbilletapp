@@ -1,3 +1,4 @@
+
 import type { LucideIcon } from 'lucide-react';
 
 export type UserRole = 'admin' | 'promoter' | 'buyer';
@@ -13,7 +14,7 @@ export interface User {
 export interface EventCategory {
   id: string;
   name: string;
-  icon?: LucideIcon;
+  iconName?: string; // Store the name of the Lucide icon
 }
 
 export interface Event {

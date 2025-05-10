@@ -1,3 +1,4 @@
+<Input id=\"password\" type=\"password\" placeholder=\"••••••••\" />
 
 "use client";
 
@@ -15,41 +16,41 @@ export default function PromoterSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center text-2xl">
             <Settings className="mr-3 h-6 w-6 text-primary" />
-            Account Settings
+            Paramètres du Compte
           </CardTitle>
           <CardDescription>
-            Manage your promoter profile and account preferences. This feature is currently under development.
+            Gérez votre profil de promoteur et les préférences de votre compte. Cette fonctionnalité est actuellement en développement.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-8 max-w-lg mx-auto py-8">
             <div className="space-y-4">
                 <div>
-                    <Label htmlFor="promoterName">Promoter Name</Label>
-                    <Input id="promoterName" defaultValue="Event Promoter Alice" disabled />
+                    <Label htmlFor="promoterName">Nom du Promoteur</Label>
+                    <Input id="promoterName" defaultValue="Alice Promoteur d'Événements" disabled />
                 </div>
                  <div>
                     <Label htmlFor="email">Email</Label>
                     <Input id="email" type="email" defaultValue="alice@events.com" disabled />
                 </div>
                  <div>
-                    <Label htmlFor="password">New Password</Label>
-                    <Input id="password" type="password" placeholder="••••••••" disabled />
-                     <p className="text-xs text-muted-foreground mt-1">Password changes are not functional in this demo.</p>
+                    <Label htmlFor="password">Nouveau Mot de Passe</Label>
+                    <Input id="password" type="password" placeholder="••••••••" />
+                     <p className="text-xs text-muted-foreground mt-1">Les changements de mot de passe ne sont pas fonctionnels dans cette démo.</p>
                 </div>
             </div>
           
             <div className="text-center py-6">
                 <UserCircle className="h-20 w-20 text-muted-foreground mx-auto mb-4" />
-                <h2 className="text-lg font-semibold mb-1">Profile Customization Coming Soon</h2>
+                <h2 className="text-lg font-semibold mb-1">Personnalisation du Profil Bientôt Disponible</h2>
                 <p className="text-muted-foreground mb-4 text-sm">
-                    Soon you'll be able to update your profile picture, company details, and more.
+                    Vous pourrez bientôt mettre à jour votre photo de profil, les détails de votre entreprise et plus encore.
                 </p>
             </div>
 
           <Button asChild className="w-full">
-            <Link href="/promoter">Back to Dashboard</Link>
+            <Link href="/promoter">Retour au Tableau de Bord</Link>
           </Button>
-           <Button variant="secondary" className="w-full" disabled>Save Changes (Disabled)</Button>
+           <Button variant="secondary" className="w-full" disabled>Enregistrer les Modifications (Désactivé)</Button>
         </CardContent>
       </Card>
     </div>
