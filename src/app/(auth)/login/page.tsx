@@ -5,65 +5,62 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { auth } from "@/lib/firebase"; // Import Firebase auth
+import { auth } from "@/lib/firebase"; 
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { getUserProfile } from "@/services/userService"; // Import getUserProfile
+import { getUserProfile } from "@/services/userService"; 
 import type { UserRole } from "@/lib/types";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+
+const loginFormSchema = z.object({
+  email: z.string().email({ message: "Invalid email address." }),
+  password: z.string().min(1, { message: "Password is required." }),
+});
+
+type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const form = useForm<LoginFormValues>({
+    resolver: zodResolver(loginFormSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+    },
+  });
+
+  const handleLogin = async (values: LoginFormValues) => {
     setIsLoading(true);
 
-    const emailInput = event.currentTarget.elements.namedItem('email') as HTMLInputElement;
-    const passwordInput = event.currentTarget.elements.namedItem('password') as HTMLInputElement;
-    
-    const email = emailInput?.value;
-    const password = passwordInput?.value;
-
-    if (!email || !password) {
-        toast({ title: "Login Failed", description: "Email and Password are required.", variant: "destructive" });
-        setIsLoading(false);
-        return;
-    }
-
     try {
-      // Sign in with Firebase Auth
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
       const firebaseUser = userCredential.user;
-
-      // Fetch user profile from Firestore to get the role
       const userProfile = await getUserProfile(firebaseUser.uid);
 
       if (!userProfile) {
         toast({ title: "Login Failed", description: "User profile not found. Please contact support.", variant: "destructive" });
-        // Optionally sign out the user if profile is missing
-        // await auth.signOut();
         setIsLoading(false);
         return;
       }
       
       const userRole: UserRole = userProfile.role;
-
-      // Store role in localStorage for immediate redirection (useAuth hook will be source of truth later)
       localStorage.setItem('eventConnectCurrentUserRole', userRole);
-
 
       toast({
           title: "Login Successful!",
-          description: `Welcome back, ${userProfile.name || email}!`,
+          description: `Welcome back, ${userProfile.name || values.email}!`,
       });
       
-      // Handle redirectAfterLogin path first
       if (typeof window !== 'undefined') {
           const redirectPath = localStorage.getItem('redirectAfterLogin');
           if (redirectPath) {
@@ -74,7 +71,6 @@ export default function LoginPage() {
           }
       }
 
-      // Redirect based on role
       if (userRole === 'admin') {
         router.push('/admin');
       } else if (userRole === 'promoter') {
@@ -106,24 +102,44 @@ export default function LoginPage() {
           <CardDescription>Sign in to access your dashboard or discover events.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleLogin} className="space-y-6">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email Address</Label>
-              <Input id="email" type="email" placeholder="you@example.com" required disabled={isLoading} />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <Link href="#" className="text-sm text-primary hover:underline">
-                  Forgot password?
-                </Link>
-              </div>
-              <Input id="password" type="password" required disabled={isLoading} />
-            </div>
-            <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-lg py-3" disabled={isLoading}>
-              {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Sign In"}
-            </Button>
-          </form>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleLogin)} className="space-y-6">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email Address</FormLabel>
+                    <FormControl>
+                      <Input type="email" placeholder="you@example.com" {...field} disabled={isLoading} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>Password</FormLabel>
+                      <Link href="#" className="text-sm text-primary hover:underline">
+                        Forgot password?
+                      </Link>
+                    </div>
+                    <FormControl>
+                      <Input type="password" {...field} disabled={isLoading} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-lg py-3" disabled={isLoading}>
+                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Sign In"}
+              </Button>
+            </form>
+          </Form>
         </CardContent>
         <CardFooter className="justify-center">
           <p className="text-sm text-muted-foreground">

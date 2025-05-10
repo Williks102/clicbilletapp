@@ -4,7 +4,8 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label } from "@/components/ui/label"; // Label can be removed if FormLabel is used everywhere
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
@@ -12,55 +13,61 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { UserRole } from "@/lib/types";
-import { auth } from "@/lib/firebase"; // Import Firebase auth
+import { auth } from "@/lib/firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { createUserProfile } from "@/services/userService"; // Import createUserProfile
+import { createUserProfile } from "@/services/userService";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+
+const signupFormSchema = z.object({
+  fullName: z.string().min(2, { message: "Full name must be at least 2 characters." }),
+  email: z.string().email({ message: "Invalid email address." }),
+  password: z.string().min(6, { message: "Password must be at least 6 characters." }),
+  confirmPassword: z.string(),
+  role: z.enum(['buyer', 'promoter'], { required_error: "Please select a role." }),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match.",
+  path: ["confirmPassword"], // Path of error
+});
+
+type SignupFormValues = z.infer<typeof signupFormSchema>;
 
 export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const [selectedRole, setSelectedRole] = useState<UserRole>('buyer');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSignup = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const form = useForm<SignupFormValues>({
+    resolver: zodResolver(signupFormSchema),
+    defaultValues: {
+      fullName: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+      role: 'buyer',
+    },
+  });
+
+  const handleSignup = async (values: SignupFormValues) => {
     setIsLoading(true);
 
-    const emailInput = event.currentTarget.elements.namedItem('email') as HTMLInputElement;
-    const fullNameInput = event.currentTarget.elements.namedItem('fullName') as HTMLInputElement;
-    const passwordInput = event.currentTarget.elements.namedItem('password') as HTMLInputElement;
-    
-    const email = emailInput?.value;
-    const name = fullNameInput?.value;
-    const password = passwordInput?.value;
-
-    if (!email || !name || !password) {
-        toast({ title: "Signup Failed", description: "Email, Full Name, and Password are required.", variant: "destructive" });
-        setIsLoading(false);
-        return;
-    }
-
     try {
-      // Create user with Firebase Auth
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       const firebaseUser = userCredential.user;
 
-      // Create user profile in Firestore
-      await createUserProfile(firebaseUser.uid, email, name, selectedRole);
+      await createUserProfile(firebaseUser.uid, values.email, values.fullName, values.role as UserRole);
       
-      // Store role in localStorage for immediate redirection (useAuth hook will be source of truth later)
-      localStorage.setItem('eventConnectCurrentUserRole', selectedRole);
-
+      localStorage.setItem('eventConnectCurrentUserRole', values.role as UserRole);
 
       toast({
           title: "Signup Successful!",
-          description: `Welcome, ${name}! Your account as a ${selectedRole} has been created.`,
+          description: `Welcome, ${values.fullName}! Your account as a ${values.role} has been created.`,
       });
 
-      // Redirect based on role
-      if (selectedRole === 'promoter') {
+      if (values.role === 'promoter') {
         router.push('/promoter');
-      } else if (selectedRole === 'admin') { // Admin role typically not from UI signup
+      } else if (values.role === 'admin') { 
         router.push('/admin');
       } else { 
         router.push('/buyer');
@@ -91,45 +98,90 @@ export default function SignupPage() {
           <CardDescription>Join our community to discover or promote amazing events.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSignup} className="space-y-6">
-            <div className="space-y-2">
-              <Label htmlFor="fullName">Full Name</Label>
-              <Input id="fullName" type="text" placeholder="John Doe" required disabled={isLoading} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email Address</Label>
-              <Input id="email" type="email" placeholder="you@example.com" required disabled={isLoading} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" required disabled={isLoading} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input id="confirmPassword" type="password" required disabled={isLoading} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="role">I am a...</Label>
-              <Select 
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleSignup)} className="space-y-6">
+              <FormField
+                control={form.control}
+                name="fullName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Full Name</FormLabel>
+                    <FormControl>
+                      <Input type="text" placeholder="John Doe" {...field} disabled={isLoading} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email Address</FormLabel>
+                    <FormControl>
+                      <Input type="email" placeholder="you@example.com" {...field} disabled={isLoading} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                      <Input type="password" {...field} disabled={isLoading} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="confirmPassword"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Confirm Password</FormLabel>
+                    <FormControl>
+                      <Input type="password" {...field} disabled={isLoading} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
                 name="role"
-                value={selectedRole} 
-                onValueChange={(value: string) => setSelectedRole(value as UserRole)}
-                disabled={isLoading}
-              >
-                <SelectTrigger id="role">
-                  <SelectValue placeholder="Select your role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="buyer">Ticket Buyer</SelectItem>
-                  <SelectItem value="promoter">Event Promoter</SelectItem>
-                  {/* Admin role typically not selectable on public signup */}
-                </SelectContent>
-              </Select>
-            </div>
-            <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-lg py-3" disabled={isLoading}>
-              {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Sign Up"}
-            </Button>
-          </form>
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>I am a...</FormLabel>
+                    <Select 
+                      onValueChange={field.onChange} 
+                      defaultValue={field.value}
+                      disabled={isLoading}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select your role" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="buyer">Ticket Buyer</SelectItem>
+                        <SelectItem value="promoter">Event Promoter</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-lg py-3" disabled={isLoading}>
+                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Sign Up"}
+              </Button>
+            </form>
+          </Form>
         </CardContent>
         <CardFooter className="justify-center">
           <p className="text-sm text-muted-foreground">
