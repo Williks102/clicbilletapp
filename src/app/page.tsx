@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Ticket, Search, ArrowRight, Calendar, MapPin, Heart, Film, Music, Users as TheatreIcon, Sparkles, CalendarDays, Users, BarChart3, ShieldCheck, CreditCard, Smartphone, Clock, Phone, Mail, Facebook, Twitter, Instagram, Dribbble, LayoutDashboard, Palette } from "lucide-react"; 
 import Image from "next/image";
 import Link from "next/link";
-import { MOCK_EVENTS, MOCK_CATEGORIES } from "@/lib/mockData";
+import { MOCK_EVENTS, MOCK_CATEGORIES, MOCK_TICKET_TYPES } from "@/lib/mockData";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/carousel"
 import FormattedEventDate from "@/components/FormattedEventDate";
 import { useState, useEffect } from 'react';
-import { getIconComponentByName } from "@/lib/iconMap"; // Added import
+import { getIconComponentByName } from "@/lib/iconMap"; 
 
 // Logo component
 const ClicBillet = ({ size = "default" }: { size?: "default" | "large" | "small"}) => {
@@ -86,7 +86,14 @@ export default function HomePage() {
     // Price generation moved to client-side only
     const newPrices: Record<string, number> = {};
     publishedEvents.forEach(event => {
-      newPrices[event.id] = (Math.floor(Math.random() * 20) + 5) * 1000;
+      // Find the minimum price for each event from MOCK_TICKET_TYPES
+      const ticketsForEvent = MOCK_TICKET_TYPES.filter(ticket => ticket.eventId === event.id && ticket.price > 0);
+      if (ticketsForEvent.length > 0) {
+        newPrices[event.id] = Math.min(...ticketsForEvent.map(ticket => ticket.price));
+      } else {
+        // Fallback price if no ticket types found or all prices are 0
+        newPrices[event.id] = (Math.floor(Math.random() * 20) + 5) * 1000;
+      }
     });
     setEventPrices(newPrices);
     setIsClient(true); // Set isClient to true after initial mount
@@ -338,9 +345,12 @@ export default function HomePage() {
           </div>
         </div>
         <div className="text-center pt-8 border-t border-border">
-          <p className="text-sm text-muted-foreground">&copy; {new Date().getFullYear()} <ClicBillet size="small"></ClicBillet>. Tous droits réservés.</p>
+          <div className="text-sm text-muted-foreground inline-flex items-center gap-1">
+            &copy; {new Date().getFullYear()} <ClicBillet size="small" />. Tous droits réservés.
+          </div>
         </div>
       </footer>
     </div>
   );
 }
+
