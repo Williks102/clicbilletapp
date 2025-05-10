@@ -20,6 +20,7 @@ import { useState, useEffect } from 'react';
 import { getIconComponentByName } from "@/lib/iconMap"; 
 import type { EventCategory, Event as EventType } from '@/lib/types'; 
 import { getAllEvents, getTicketTypesForEvent } from '@/services/eventService'; 
+import { getCategories } from '@/services/categoryService'; // Added import
 
 const ClicBillet = ({ size = "default" }: { size?: "default" | "large" | "small"}) => {
   const isSmall = size === "small";
@@ -27,7 +28,7 @@ const ClicBillet = ({ size = "default" }: { size?: "default" | "large" | "small"
   const textSize = isSmall ? "xl" : "2xl";
   
   return (
-  <span className="flex items-center gap-1.5"> {/* Changed div to span */}
+  <span className="flex items-center gap-1.5">
     <svg width={iconSize} height={iconSize} viewBox="0 0 100 100" className="text-primary">
       <rect x="10" y="30" width="30" height="40" fill="currentColor"/>
       <rect x="45" y="30" width="10" height="10" fill="currentColor"/>
