@@ -1,15 +1,42 @@
+
+"use client"; // Add "use client" for client-side hooks
+
+import * as React from 'react'; // Import React
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar, MapPin, Tag, Search as SearchIcon, ArrowRight } from "lucide-react";
+import { Calendar, MapPin, Tag, Search as SearchIcon, ArrowRight, Loader2, AlertTriangle } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { MOCK_EVENTS, MOCK_CATEGORIES } from "@/lib/mockData";
+import { MOCK_EVENTS } from "@/lib/mockData"; // MOCK_CATEGORIES removed
 import { Badge } from "@/components/ui/badge";
+import { getCategories } from '@/services/categoryService'; // Import category service
+import type { EventCategory } from '@/lib/types'; // Import EventCategory type
 
 export default function DiscoverEventsPage() {
   const publishedEvents = MOCK_EVENTS.filter(event => event.isPublished);
+  const [categories, setCategories] = React.useState<EventCategory[]>([]);
+  const [isLoadingCategories, setIsLoadingCategories] = React.useState(true);
+  const [categoryError, setCategoryError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const fetchEventCategories = async () => {
+      setIsLoadingCategories(true);
+      setCategoryError(null);
+      try {
+        const fetchedCategories = await getCategories();
+        setCategories(fetchedCategories);
+      } catch (err) {
+        console.error("Failed to load categories for discovery page", err);
+        setCategoryError("Could not load event categories. Filtering might be unavailable.");
+      } finally {
+        setIsLoadingCategories(false);
+      }
+    };
+    fetchEventCategories();
+  }, []);
+
 
   return (
     <div className="space-y-8">
@@ -28,17 +55,21 @@ export default function DiscoverEventsPage() {
           </div>
           <div>
             <label htmlFor="category" className="block text-sm font-medium text-muted-foreground mb-1">Category</label>
-            <Select>
-              <SelectTrigger id="category">
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {MOCK_CATEGORIES.map(category => (
-                  <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isLoadingCategories && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading...</div>}
+            {categoryError && <div className="text-xs text-destructive flex items-center"><AlertTriangle className="mr-1 h-3 w-3" />Error</div>}
+            {!isLoadingCategories && !categoryError && (
+              <Select disabled={categories.length === 0}>
+                <SelectTrigger id="category">
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {categories.map(category => (
+                    <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
           <div>
             <Button className="w-full h-10">
@@ -76,9 +107,7 @@ export default function DiscoverEventsPage() {
               </CardHeader>
               <CardFooter className="border-t pt-4">
                 <div className="flex justify-between items-center w-full">
-                  {/* Price can be dynamic here, e.g., "From $XX" */}
                   <p className="text-lg font-semibold text-primary">
-                    {/* MOCK_TICKET_TYPES.find(t => t.eventId === event.id)?.price ? `$${MOCK_TICKET_TYPES.find(t => t.eventId === event.id)?.price}` : 'Details' */}
                      Tickets Available
                   </p>
                   <Button asChild size="sm">

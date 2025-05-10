@@ -5,19 +5,18 @@ import * as React from 'react';
 import { useRouter } from "next/navigation";
 import Link from 'next/link';
 import { EventForm, type EventFormValues } from "@/components/promoter/EventForm";
-import { MOCK_EVENTS, MOCK_USERS, MOCK_TICKET_TYPES, MOCK_CATEGORIES } from "@/lib/mockData"; // Added MOCK_CATEGORIES
+import { MOCK_EVENTS, MOCK_USERS, MOCK_TICKET_TYPES } from "@/lib/mockData";
 import { useToast } from "@/hooks/use-toast";
 import type { Event, TicketType } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react'; // Loader2 removed as it's handled in EventForm
 
 export default function CreateEventPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
-  // Mock current promoter (replace with actual auth logic)
-  const currentPromoterId = 'promoter1'; // Ensure this promoter exists in MOCK_USERS
+  const currentPromoterId = 'promoter1'; 
   const currentPromoter = MOCK_USERS.find(user => user.id === currentPromoterId && user.role === 'promoter');
 
   const handleSubmit = async (values: EventFormValues) => {
@@ -32,10 +31,9 @@ export default function CreateEventPage() {
     setIsSubmitting(true);
     console.log("Form submitted for creating event and tickets:", values);
 
-    // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 1000));
     
-    const newEventId = `event${MOCK_EVENTS.length + 1}_${Date.now()}`; // More unique ID
+    const newEventId = `event${MOCK_EVENTS.length + 1}_${Date.now()}`;
     const newEvent: Event = {
       id: newEventId, 
       promoterId: currentPromoter.id,
@@ -44,24 +42,23 @@ export default function CreateEventPage() {
       date: values.date.toISOString(),
       location: values.location,
       description: values.description,
-      category: values.category,
-      imageUrl: values.imageUrl || `https://picsum.photos/seed/${encodeURIComponent(values.slug || newEventId)}/600/400`, // Fallback image
+      category: values.category, // Category name from form
+      imageUrl: values.imageUrl || `https://picsum.photos/seed/${encodeURIComponent(values.slug || newEventId)}/600/400`,
       isPublished: values.isPublished,
       slug: values.slug,
     };
 
     MOCK_EVENTS.push(newEvent);
 
-    // Create and add ticket types
     if (values.ticketTypes && values.ticketTypes.length > 0) {
       values.ticketTypes.forEach(ttForm => {
         const newTicketType: TicketType = {
-          id: `tt_${newEventId}_${MOCK_TICKET_TYPES.length + 1}_${Date.now()}`, // More unique ID
+          id: `tt_${newEventId}_${MOCK_TICKET_TYPES.length + 1}_${Date.now()}`,
           eventId: newEventId,
           name: ttForm.name,
           price: ttForm.price,
           quantity: ttForm.quantity,
-          sold: 0, // New tickets have 0 sold
+          sold: 0,
         };
         MOCK_TICKET_TYPES.push(newTicketType);
       });
@@ -74,7 +71,6 @@ export default function CreateEventPage() {
         })
     }
 
-
     toast({
       title: "Event Created!",
       description: `"${values.name}" and its ticket types have been successfully created.`,
@@ -83,16 +79,17 @@ export default function CreateEventPage() {
     router.push(`/promoter/events/${values.slug || newEvent.id}`); 
   };
 
+  // EventForm now fetches categories and can set its own default for category
   const defaultNewEventValues: EventFormValues = {
     name: "",
     date: new Date(), 
     location: "",
     description: "",
-    category: MOCK_CATEGORIES.length > 0 ? MOCK_CATEGORIES[0].name : "",
+    category: "", // Let EventForm handle default category after fetching
     imageUrl: "",
     isPublished: false,
     slug: "",
-    ticketTypes: [ // Start with one default ticket type
+    ticketTypes: [
       { name: "Standard", price: 10, quantity: 100, sold: 0 }
     ],
   };

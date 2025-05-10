@@ -5,7 +5,7 @@ import * as React from 'react';
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { MOCK_CATEGORIES } from '@/lib/mockData';
+import { getCategories, addCategory, deleteCategory } from '@/services/categoryService';
 import type { EventCategory } from '@/lib/types';
 import { selectableIcons, getIconComponentByName } from '@/lib/iconMap';
 import { Button } from '@/components/ui/button';
@@ -16,19 +16,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, Trash2, Palette, Loader2, Shapes } from 'lucide-react';
+import { PlusCircle, Trash2, Palette, Loader2, Shapes, AlertTriangle } from 'lucide-react';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 
 const categoryFormSchema = z.object({
   name: z.string().min(2, { message: "Category name must be at least 2 characters." }),
-  iconName: z.string().optional(), // Icon is optional
+  iconName: z.string().optional(),
 });
 
 type CategoryFormValues = z.infer<typeof categoryFormSchema>;
 
 export default function AdminCategoriesPage() {
   const { toast } = useToast();
-  const [categories, setCategories] = React.useState<EventCategory[]>(() => [...MOCK_CATEGORIES]);
+  const [categories, setCategories] = React.useState<EventCategory[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<CategoryFormValues>({
@@ -39,50 +41,69 @@ export default function AdminCategoriesPage() {
     },
   });
 
+  React.useEffect(() => {
+    const fetchInitialCategories = async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const fetchedCategories = await getCategories();
+        setCategories(fetchedCategories);
+      } catch (err) {
+        console.error(err);
+        setError("Failed to load categories. Please try again.");
+        toast({ title: "Error", description: "Could not load categories.", variant: "destructive" });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchInitialCategories();
+  }, [toast]);
+
   const handleAddCategory = async (values: CategoryFormValues) => {
     setIsSubmitting(true);
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 500));
-
-    const newCategoryId = values.name.toLowerCase().replace(/\s+/g, '-') + `-${Date.now()}`;
-    const newCategory: EventCategory = {
-      id: newCategoryId,
-      name: values.name,
-      iconName: values.iconName || undefined,
-    };
-
-    // Directly mutate MOCK_CATEGORIES for demo purposes
-    MOCK_CATEGORIES.push(newCategory);
-    setCategories([...MOCK_CATEGORIES]);
-    
-    toast({
-      title: "Category Added",
-      description: `"${values.name}" has been successfully added.`,
-    });
-    form.reset();
-    setIsSubmitting(false);
+    setError(null);
+    try {
+      const newCategoryData: Omit<EventCategory, 'id'> = {
+        name: values.name,
+        iconName: values.iconName || undefined,
+      };
+      const addedCategory = await addCategory(newCategoryData);
+      setCategories(prev => [...prev, addedCategory].sort((a, b) => a.name.localeCompare(b.name)));
+      toast({
+        title: "Category Added",
+        description: `"${values.name}" has been successfully added.`,
+      });
+      form.reset();
+    } catch (err) {
+      console.error(err);
+      setError(`Failed to add category "${values.name}". Please try again.`);
+      toast({ title: "Error", description: `Could not add category "${values.name}".`, variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleDeleteCategory = async (categoryId: string) => {
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 300));
-
-    const categoryToDelete = MOCK_CATEGORIES.find(cat => cat.id === categoryId);
-    const index = MOCK_CATEGORIES.findIndex(cat => cat.id === categoryId);
-    if (index > -1) {
-      MOCK_CATEGORIES.splice(index, 1);
-      setCategories([...MOCK_CATEGORIES]);
+  const handleDeleteCategory = async (category: EventCategory) => {
+    setIsSubmitting(true); // Use isSubmitting to disable delete buttons during any operation
+    setError(null);
+    try {
+      await deleteCategory(category.id);
+      setCategories(prev => prev.filter(cat => cat.id !== category.id));
       toast({
         title: "Category Deleted",
-        description: `Category "${categoryToDelete?.name}" has been deleted.`,
+        description: `Category "${category.name}" has been deleted.`,
         variant: "default"
       });
-    } else {
+    } catch (err) {
+      console.error(err);
+      setError(`Failed to delete category "${category.name}". Please try again.`);
       toast({
         title: "Error",
-        description: "Category not found for deletion.",
+        description: `Could not delete category "${category.name}". It might be in use.`,
         variant: "destructive"
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -96,6 +117,13 @@ export default function AdminCategoriesPage() {
           <CardDescription>Add, view, or remove event categories available on the platform.</CardDescription>
         </CardHeader>
       </Card>
+
+      {error && (
+        <div className="bg-destructive/10 p-4 rounded-md border border-destructive text-destructive flex items-center">
+            <AlertTriangle className="h-5 w-5 mr-2"/>
+            <p>{error}</p>
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-3 gap-8 items-start">
         <div className="lg:col-span-1 sticky top-24">
@@ -113,7 +141,7 @@ export default function AdminCategoriesPage() {
                       <FormItem>
                         <FormLabel>Category Name</FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., Workshops" {...field} />
+                          <Input placeholder="e.g., Workshops" {...field} disabled={isSubmitting} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -125,7 +153,7 @@ export default function AdminCategoriesPage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Icon (Optional)</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isSubmitting}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select an icon" />
@@ -151,7 +179,7 @@ export default function AdminCategoriesPage() {
                       </FormItem>
                     )}
                   />
-                  <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  <Button type="submit" className="w-full" disabled={isSubmitting || isLoading}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
                     Add Category
                   </Button>
@@ -168,7 +196,12 @@ export default function AdminCategoriesPage() {
               <CardDescription>List of all current event categories.</CardDescription>
             </CardHeader>
             <CardContent>
-              {categories.length > 0 ? (
+              {isLoading ? (
+                <div className="flex justify-center items-center py-12">
+                  <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                  <p className="ml-4 text-muted-foreground">Loading categories...</p>
+                </div>
+              ) : categories.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -189,7 +222,7 @@ export default function AdminCategoriesPage() {
                           <TableCell className="text-right">
                             <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="icon">
+                                <Button variant="ghost" size="icon" disabled={isSubmitting}>
                                   <Trash2 className="h-4 w-4 text-destructive" />
                                 </Button>
                               </AlertDialogTrigger>
@@ -204,10 +237,11 @@ export default function AdminCategoriesPage() {
                                 <AlertDialogFooter>
                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                                   <AlertDialogAction
-                                    onClick={() => handleDeleteCategory(category.id)}
+                                    onClick={() => handleDeleteCategory(category)}
                                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                    disabled={isSubmitting}
                                   >
-                                    Delete
+                                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Delete"}
                                   </AlertDialogAction>
                                 </AlertDialogFooter>
                               </AlertDialogContent>

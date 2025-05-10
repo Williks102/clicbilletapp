@@ -1,11 +1,12 @@
+
 "use client";
 
 import * as React from 'react';
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useFieldArray } from "react-hook-form"; // Added useFieldArray
+import { useForm, useFieldArray } from "react-hook-form";
 import { z } from "zod";
 import { format } from "date-fns";
-import { CalendarIcon, Loader2, PlusCircle, Trash2, Ticket, DollarSign, Hash } from "lucide-react"; // Added icons
+import { CalendarIcon, Loader2, PlusCircle, Trash2, Ticket, DollarSign, Hash, AlertTriangle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -24,20 +25,20 @@ import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { MOCK_CATEGORIES, MOCK_TICKET_TYPES } from "@/lib/mockData";
+import { getCategories } from '@/services/categoryService'; // Import category service
+import type { EventCategory } from '@/lib/types'; // Import EventCategory type
 import { cn } from "@/lib/utils";
 import type { Event, TicketType } from '@/lib/types';
 import Image from 'next/image';
 import { getIconComponentByName } from '@/lib/iconMap';
-import { ticketTypeFormSchema as individualTicketTypeSchema } from '@/components/promoter/TicketTypeForm'; // Reuse schema
+// import { ticketTypeFormSchema as individualTicketTypeSchema } from '@/components/promoter/TicketTypeForm'; // Not needed directly here anymore
 
-// Define schema for a single ticket type within the event form
 const ticketTypeSchema = z.object({
-  id: z.string().optional(), // For existing ticket types during edit
+  id: z.string().optional(),
   name: z.string().min(2, { message: "Ticket name must be at least 2 characters." }).max(50, { message: "Ticket name must be 50 characters or less." }),
   price: z.coerce.number().min(0, { message: "Price must be a positive number or zero." }).multipleOf(0.01, {message: "Price must have at most 2 decimal places."}),
   quantity: z.coerce.number().int({ message: "Quantity must be a whole number." }).min(1, { message: "Quantity must be at least 1." }),
-  sold: z.coerce.number().optional().default(0), // Keep track of sold, mainly for edits
+  sold: z.coerce.number().optional().default(0),
 });
 
 export const eventFormSchema = z.object({
@@ -64,19 +65,23 @@ export const eventFormSchema = z.object({
   isPublished: z.boolean().default(false),
   slug: z.string().min(3, { message: "Slug must be at least 3 characters." })
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: "Slug must be lowercase alphanumeric with hyphens, e.g., 'my-event-slug'." }),
-  ticketTypes: z.array(ticketTypeSchema).min(0, { message: "Please add at least one ticket type." }).optional().default([]), // Ticket types array
+  ticketTypes: z.array(ticketTypeSchema).min(0, { message: "Please add at least one ticket type." }).optional().default([]),
 });
 
 export type EventFormValues = z.infer<typeof eventFormSchema>;
 
 interface EventFormProps {
   onSubmit: (values: EventFormValues) => Promise<void>;
-  defaultValues?: Partial<Event> & { ticketTypes?: Partial<TicketType>[] }; // Updated defaultValues
+  defaultValues?: Partial<Event> & { ticketTypes?: Partial<TicketType>[] };
   isEditing?: boolean;
   isLoading?: boolean;
 }
 
 export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoading = false }: EventFormProps) {
+  const [categories, setCategories] = React.useState<EventCategory[]>([]);
+  const [isLoadingCategories, setIsLoadingCategories] = React.useState(true);
+  const [categoryError, setCategoryError] = React.useState<string | null>(null);
+
   const form = useForm<EventFormValues>({
     resolver: zodResolver(eventFormSchema),
     defaultValues: {
@@ -84,11 +89,11 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
       date: defaultValues?.date ? new Date(defaultValues.date) : new Date(),
       location: defaultValues?.location || "",
       description: defaultValues?.description || "",
-      category: defaultValues?.category || "",
+      category: defaultValues?.category || "", // This will be the category name
       imageUrl: defaultValues?.imageUrl || "",
       isPublished: defaultValues?.isPublished || false,
       slug: defaultValues?.slug || "",
-      ticketTypes: defaultValues?.ticketTypes?.map(tt => ({ // Map ticket types for form
+      ticketTypes: defaultValues?.ticketTypes?.map(tt => ({
         id: tt.id,
         name: tt.name || '',
         price: tt.price || 0,
@@ -105,6 +110,27 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
 
   const [imagePreview, setImagePreview] = React.useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const fetchEventCategories = async () => {
+      setIsLoadingCategories(true);
+      setCategoryError(null);
+      try {
+        const fetchedCategories = await getCategories();
+        setCategories(fetchedCategories);
+        if (!defaultValues?.category && fetchedCategories.length > 0) {
+           // Set default category if not editing and categories are available
+          if (!isEditing) form.setValue("category", fetchedCategories[0].name);
+        }
+      } catch (err) {
+        console.error("Failed to load categories for form", err);
+        setCategoryError("Could not load event categories. Please try refreshing.");
+      } finally {
+        setIsLoadingCategories(false);
+      }
+    };
+    fetchEventCategories();
+  }, [defaultValues?.category, form, isEditing]);
 
   React.useEffect(() => {
     const initialImageUrl = defaultValues?.imageUrl;
@@ -152,9 +178,8 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
     }
   };
 
-
   return (
-    <Card className="w-full max-w-3xl mx-auto shadow-xl"> {/* Increased max-width for ticket types */}
+    <Card className="w-full max-w-3xl mx-auto shadow-xl">
       <CardHeader>
         <CardTitle className="text-3xl">{isEditing ? "Edit Event" : "Create New Event"}</CardTitle>
         <CardDescription>
@@ -164,7 +189,6 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            {/* Event Details Fields (Name, Slug, Date, Location, etc.) */}
             <FormField
               control={form.control}
               name="name"
@@ -289,26 +313,31 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Category</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a category for your event" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {MOCK_CATEGORIES.map(category => {
-                        const IconComponent = getIconComponentByName(category.iconName);
-                        return (
-                          <SelectItem key={category.id} value={category.name}>
-                            <div className="flex items-center">
-                              {IconComponent && <IconComponent className="inline-block mr-2 h-4 w-4 text-muted-foreground" />}
-                              {category.name}
-                            </div>
-                          </SelectItem>
-                        );
-                      })}
-                    </SelectContent>
-                  </Select>
+                  {isLoadingCategories && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading categories...</div>}
+                  {categoryError && <div className="text-sm text-destructive flex items-center"><AlertTriangle className="mr-2 h-4 w-4" />{categoryError}</div>}
+                  {!isLoadingCategories && !categoryError && (
+                    <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value} disabled={categories.length === 0}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a category for your event" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {categories.length === 0 && <SelectItem value="loading" disabled>No categories available</SelectItem>}
+                        {categories.map(category => {
+                          const IconComponent = getIconComponentByName(category.iconName);
+                          return (
+                            <SelectItem key={category.id} value={category.name}>
+                              <div className="flex items-center">
+                                {IconComponent && <IconComponent className="inline-block mr-2 h-4 w-4 text-muted-foreground" />}
+                                {category.name}
+                              </div>
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
@@ -357,7 +386,6 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
               )}
             />
             
-            {/* Ticket Types Section */}
             <div className="space-y-6 border-t pt-6">
               <div className="flex justify-between items-center">
                 <div>
@@ -460,7 +488,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
               )}
             />
 
-            <Button type="submit" className="w-full text-lg py-3" disabled={isLoading}>
+            <Button type="submit" className="w-full text-lg py-3" disabled={isLoading || isLoadingCategories}>
               {isLoading ? (
                 <>
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />

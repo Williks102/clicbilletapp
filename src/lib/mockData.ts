@@ -1,18 +1,18 @@
 
-import type { User, Event, TicketType, Order, EventCategory } from './types';
-import { Users as UsersIcon, ShoppingBag, Settings, BarChart3, CalendarDays, PlusCircle, ScanLine, Search, Ticket as TicketIcon, History, LayoutDashboard, UserCircle, LogOut, Shapes } from 'lucide-react'; // Added Shapes
+import type { User, Event, TicketType, Order, EventCategory, NavItem } from './types';
+import { Users as UsersIcon, ShoppingBag, Settings, BarChart3, CalendarDays, PlusCircle, ScanLine, Search, Ticket as TicketIcon, History, LayoutDashboard, UserCircle, LogOut, Shapes } from 'lucide-react';
 
 // Note: Actual LucideIcon components (Music, Film etc.) are not directly imported here anymore for MOCK_CATEGORIES.
 // They will be resolved using getIconComponentByName from iconMap.ts where needed.
 
-export const MOCK_CATEGORIES: EventCategory[] = [
-  { id: 'music-concerts', name: 'Music Concerts', iconName: 'Music' },
-  { id: 'film-festivals', name: 'Film Festivals', iconName: 'Film' },
-  { id: 'theatre-shows', name: 'Theatre Shows', iconName: 'Drama' },
-  { id: 'art-exhibitions', name: 'Art Exhibitions', iconName: 'Palette' },
-  { id: 'sports', name: 'Sports', iconName: 'Goal' },
-  { id: 'conferences', name: 'Conferences', iconName: 'Building2' },
-];
+// export const MOCK_CATEGORIES: EventCategory[] = [
+//   { id: 'music-concerts', name: 'Music Concerts', iconName: 'Music' },
+//   { id: 'film-festivals', name: 'Film Festivals', iconName: 'Film' },
+//   { id: 'theatre-shows', name: 'Theatre Shows', iconName: 'Drama' },
+//   { id: 'art-exhibitions', name: 'Art Exhibitions', iconName: 'Palette' },
+//   { id: 'sports', name: 'Sports', iconName: 'Goal' },
+//   { id: 'conferences', name: 'Conferences', iconName: 'Building2' },
+// ];
   
 export const MOCK_USERS: User[] = [
   { id: 'admin1', name: 'Admin User', email: 'admin@eventconnect.com', role: 'admin', avatarUrl: 'https://picsum.photos/seed/admin1/100/100' },
@@ -129,4 +129,16 @@ export const USER_MENU_CONFIG: NavItem[] = [
     { title: 'Profile', href: '#', icon: UserCircle }, // Needs actual links per role
     { title: 'Settings', href: '#', icon: Settings }, // Needs actual links per role
     { title: 'Logout', href: '/login', icon: LogOut }, // Logout typically clears session and redirects to login
+];
+
+// Sample EventCategory data that would now come from Firestore
+// This can be used for seeding the database if needed.
+export const SAMPLE_FIRESTORE_CATEGORIES: EventCategory[] = [
+  { id: 'music-concerts-seed', name: 'Music Concerts', iconName: 'Music' },
+  { id: 'film-festivals-seed', name: 'Film Festivals', iconName: 'Film' },
+  { id: 'theatre-shows-seed', name: 'Theatre Shows', iconName: 'Drama' },
+  { id: 'art-exhibitions-seed', name: 'Art Exhibitions', iconName: 'Palette' },
+  { id: 'sports-seed', name: 'Sports', iconName: 'Goal' },
+  { id: 'conferences-seed', name: 'Conferences', iconName: 'Building2' },
+  { id: 'workshops-seed', name: 'Workshops', iconName: 'Shapes' },
 ];
