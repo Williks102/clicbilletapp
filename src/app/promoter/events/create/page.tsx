@@ -1,12 +1,13 @@
+
 "use client";
 
 import * as React from 'react';
 import { useRouter } from "next/navigation";
 import Link from 'next/link';
 import { EventForm, type EventFormValues } from "@/components/promoter/EventForm";
-import { MOCK_EVENTS, MOCK_USERS, MOCK_TICKET_TYPES } from "@/lib/mockData"; // Added MOCK_TICKET_TYPES
+import { MOCK_EVENTS, MOCK_USERS, MOCK_TICKET_TYPES, MOCK_CATEGORIES } from "@/lib/mockData"; // Added MOCK_CATEGORIES
 import { useToast } from "@/hooks/use-toast";
-import type { Event, TicketType } from '@/lib/types'; // Added TicketType
+import type { Event, TicketType } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 
