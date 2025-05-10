@@ -1,5 +1,5 @@
+
 import type { Metadata } from 'next';
-// import { ADMIN_DASHBOARD_CONFIG } from '@/lib/mockData'; // No longer needed here
 import { DashboardShell } from '@/components/layout/DashboardShell';
 
 export const metadata: Metadata = {
@@ -14,8 +14,7 @@ export default function AdminLayout({
 }) {
   return (
     <DashboardShell 
-      // navItems={ADMIN_DASHBOARD_CONFIG.sidebarNav} // Removed
-      currentUserRole="admin"
+      dashboardType="admin"
       pageTitle="Admin Dashboard"
     >
       {children}

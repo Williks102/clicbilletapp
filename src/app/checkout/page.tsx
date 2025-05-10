@@ -7,7 +7,7 @@ import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { MOCK_ORDERS, MOCK_USERS, MOCK_TICKET_TYPES } from '@/lib/mockData'; // Added MOCK_TICKET_TYPES
+import { MOCK_ORDERS, MOCK_TICKET_TYPES } from '@/lib/mockData'; // MOCK_USERS removed
 import type { OrderItem } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Calendar, CreditCard, DollarSign, Loader2, Lock, Mail, MapPin, ShoppingCart, User, CheckCircle2, Ticket as TicketIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/ui/breadcrumbs';
+import { useAuth } from '@/hooks/useAuth'; // Import useAuth
 
 interface CheckoutItem {
   ticketTypeId: string;
@@ -39,7 +40,6 @@ interface CheckoutData {
 const checkoutFormSchema = z.object({
   fullName: z.string().min(3, "Full name must be at least 3 characters."),
   email: z.string().email("Invalid email address."),
-  // Mock payment fields
   cardNumber: z.string().length(16, "Card number must be 16 digits.").regex(/^\d+$/, "Card number must be digits only."),
   expiryDate: z.string().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Expiry date must be MM/YY."),
   cvv: z.string().length(3, "CVV must be 3 digits.").regex(/^\d+$/, "CVV must be digits only."),
@@ -50,11 +50,12 @@ type CheckoutFormValues = z.infer<typeof checkoutFormSchema>;
 export default function CheckoutPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { currentUser, loading: authLoading } = useAuth(); // Use useAuth hook
+
   const [checkoutData, setCheckoutData] = React.useState<CheckoutData | null>(null);
-  const [isLoading, setIsLoading] = React.useState(true);
+  const [isLoading, setIsLoading] = React.useState(true); // For cart data loading
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [breadcrumbItems, setBreadcrumbItems] = React.useState<BreadcrumbItem[]>([]);
-
 
   const form = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutFormSchema),
@@ -68,33 +69,31 @@ export default function CheckoutPage() {
   });
 
   React.useEffect(() => {
+    // Prefill form with current user's data if available
+    if (!authLoading && currentUser) {
+      form.setValue('fullName', currentUser.name || '');
+      form.setValue('email', currentUser.email || '');
+    }
+  }, [authLoading, currentUser, form]);
+
+
+  React.useEffect(() => {
     try {
       const data = localStorage.getItem('eventCheckoutCart');
       if (data) {
         const parsedData = JSON.parse(data) as CheckoutData;
-        // Basic validation of parsed data structure
         if (parsedData.eventId && parsedData.items && parsedData.totalAmount !== undefined) {
           setCheckoutData(parsedData);
-
           const items: BreadcrumbItem[] = [
             {
               label: `Event: ${parsedData.eventName.substring(0, 25)}${parsedData.eventName.length > 25 ? '...' : ''}`,
-              href: `/events/${parsedData.eventId}`, // Assumes eventId can be used as slug or part of URL
+              href: `/events/${parsedData.eventId}`,
               icon: TicketIcon,
             },
-            {
-              label: "Billing & Payment",
-              isCurrent: true,
-              icon: CreditCard,
-            },
-            {
-              label: "Confirmation",
-              isDisabled: true,
-              icon: CheckCircle2,
-            },
+            { label: "Billing & Payment", isCurrent: true, icon: CreditCard },
+            { label: "Confirmation", isDisabled: true, icon: CheckCircle2 },
           ];
           setBreadcrumbItems(items);
-
         } else {
           throw new Error("Invalid cart data structure");
         }
@@ -107,21 +106,28 @@ export default function CheckoutPage() {
       toast({ title: "Error", description: "Could not load your cart. Please try again.", variant: "destructive" });
       router.push('/buyer');
     } finally {
-      setIsLoading(false);
+      setIsLoading(false); // Cart data loading finished
     }
   }, [router, toast]);
 
   const onSubmit = async (values: CheckoutFormValues) => {
     if (!checkoutData) return;
+    if (authLoading) {
+        toast({title: "Authenticating", description: "Please wait...", variant: "default"});
+        return;
+    }
+    if (!currentUser) {
+        toast({ title: "Login Required", description: "Please login to complete your purchase.", variant: "destructive" });
+        router.push('/login'); // Redirect to login, ideally with a redirect back parameter
+        return;
+    }
+
     setIsProcessing(true);
+    await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate payment
 
-    // Simulate payment processing
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    // Create new order
     const newOrder = {
-      id: `order${MOCK_ORDERS.length + 1}`,
-      buyerId: MOCK_USERS.find(u => u.role === 'buyer')?.id || 'buyer1', // Mock buyer
+      id: `order${MOCK_ORDERS.length + 1}_${Date.now()}`,
+      buyerId: currentUser.id, // Use logged-in user's ID
       eventId: checkoutData.eventId,
       items: checkoutData.items.map(item => ({
         ticketTypeId: item.ticketTypeId,
@@ -132,16 +138,14 @@ export default function CheckoutPage() {
       orderDate: new Date().toISOString(),
       status: 'confirmed' as 'confirmed',
     };
-    MOCK_ORDERS.push(newOrder);
+    MOCK_ORDERS.push(newOrder); // In real app, this would be an API call
 
-    // Simulate updating sold counts on ticket types
-     checkoutData.items.forEach(item => {
+    checkoutData.items.forEach(item => {
         const ticketType = MOCK_TICKET_TYPES.find(tt => tt.id === item.ticketTypeId);
         if (ticketType) {
-            ticketType.sold += item.quantity;
+            ticketType.sold += item.quantity; // In real app, this is handled backend
         }
     });
-
 
     localStorage.removeItem('eventCheckoutCart');
     setIsProcessing(false);
@@ -153,21 +157,18 @@ export default function CheckoutPage() {
     router.push('/buyer/orders');
   };
 
-  if (isLoading) {
+  if (isLoading || authLoading) { // Check both cart data and auth loading
     return <div className="flex justify-center items-center min-h-[300px]"><Loader2 className="h-12 w-12 animate-spin text-primary" /></div>;
   }
 
   if (!checkoutData) {
+    // This case is handled by useEffect, but as a fallback
     return (
       <Card className="shadow-xl">
-        <CardHeader>
-          <CardTitle className="text-2xl text-center">Checkout Error</CardTitle>
-        </CardHeader>
+        <CardHeader><CardTitle className="text-2xl text-center">Checkout Error</CardTitle></CardHeader>
         <CardContent>
           <p className="text-center text-muted-foreground">Could not load your order details. Your cart might be empty or an error occurred.</p>
-          <div className="mt-6 text-center">
-            <Button onClick={() => router.push('/buyer')}>Discover Events</Button>
-          </div>
+          <div className="mt-6 text-center"><Button onClick={() => router.push('/buyer')}>Discover Events</Button></div>
         </CardContent>
       </Card>
     );
@@ -195,9 +196,7 @@ export default function CheckoutPage() {
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="flex items-center"><User className="mr-2 h-4 w-4 text-muted-foreground"/>Full Name</FormLabel>
-                            <FormControl>
-                              <Input placeholder="John Doe" {...field} />
-                            </FormControl>
+                            <FormControl><Input placeholder="John Doe" {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -208,9 +207,7 @@ export default function CheckoutPage() {
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="flex items-center"><Mail className="mr-2 h-4 w-4 text-muted-foreground"/>Email Address</FormLabel>
-                            <FormControl>
-                              <Input type="email" placeholder="you@example.com" {...field} />
-                            </FormControl>
+                            <FormControl><Input type="email" placeholder="you@example.com" {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -230,9 +227,7 @@ export default function CheckoutPage() {
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel className="flex items-center"><CreditCard className="mr-2 h-4 w-4 text-muted-foreground"/>Card Number</FormLabel>
-                            <FormControl>
-                              <Input placeholder="0000 0000 0000 0000" {...field} />
-                            </FormControl>
+                            <FormControl><Input placeholder="0000 0000 0000 0000" {...field} /></FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -244,9 +239,7 @@ export default function CheckoutPage() {
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel className="flex items-center"><Calendar className="mr-2 h-4 w-4 text-muted-foreground"/>Expiry Date</FormLabel>
-                              <FormControl>
-                                <Input placeholder="MM/YY" {...field} />
-                              </FormControl>
+                              <FormControl><Input placeholder="MM/YY" {...field} /></FormControl>
                               <FormMessage />
                             </FormItem>
                           )}
@@ -257,9 +250,7 @@ export default function CheckoutPage() {
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel className="flex items-center"><Lock className="mr-2 h-4 w-4 text-muted-foreground"/>CVV</FormLabel>
-                              <FormControl>
-                                <Input placeholder="123" {...field} />
-                              </FormControl>
+                              <FormControl><Input placeholder="123" {...field} /></FormControl>
                               <FormMessage />
                             </FormItem>
                           )}
@@ -268,15 +259,11 @@ export default function CheckoutPage() {
                     </div>
                   </section>
                   
-                  <Button type="submit" className="w-full text-lg py-3" disabled={isProcessing}>
-                    {isProcessing ? (
-                      <>
-                        <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Processing...
-                      </>
+                  <Button type="submit" className="w-full text-lg py-3" disabled={isProcessing || authLoading}>
+                    {isProcessing || authLoading ? (
+                      <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Processing...</>
                     ) : (
-                      <>
-                      <DollarSign className="mr-2 h-5 w-5"/> Confirm & Pay ${checkoutData.totalAmount.toFixed(2)}
-                      </>
+                      <><DollarSign className="mr-2 h-5 w-5"/> Confirm & Pay ${checkoutData.totalAmount.toFixed(2)}</>
                     )}
                   </Button>
                 </form>
@@ -287,9 +274,7 @@ export default function CheckoutPage() {
 
         <div className="md:col-span-1">
           <Card className="shadow-xl sticky top-24">
-            <CardHeader>
-              <CardTitle className="text-2xl">Order Summary</CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle className="text-2xl">Order Summary</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="relative aspect-video w-full rounded-md overflow-hidden mb-4">
                 <Image src={checkoutData.eventImageUrl || "https://picsum.photos/seed/eventplaceholder/300/200"} alt={checkoutData.eventName} layout="fill" objectFit="cover" data-ai-hint="event poster small" />
@@ -297,9 +282,7 @@ export default function CheckoutPage() {
               <h3 className="text-xl font-semibold">{checkoutData.eventName}</h3>
               <p className="text-sm text-muted-foreground flex items-center"><Calendar className="mr-2 h-4 w-4"/>{new Date(checkoutData.eventDate).toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</p>
               <p className="text-sm text-muted-foreground flex items-center"><MapPin className="mr-2 h-4 w-4"/>{checkoutData.eventLocation}</p>
-              
               <Separator />
-              
               <ul className="space-y-2">
                 {checkoutData.items.map(item => (
                   <li key={item.ticketTypeId} className="flex justify-between items-center text-sm">
@@ -311,16 +294,14 @@ export default function CheckoutPage() {
                   </li>
                 ))}
               </ul>
-              
               <Separator />
-              
               <div className="flex justify-between items-center text-lg font-bold text-primary">
                 <span>Total</span>
                 <span>${checkoutData.totalAmount.toFixed(2)}</span>
               </div>
             </CardContent>
             <CardFooter>
-              <Button variant="outline" className="w-full" onClick={() => router.back()}>
+              <Button variant="outline" className="w-full" onClick={() => router.back()} disabled={isProcessing}>
                 Modify Order
               </Button>
             </CardFooter>

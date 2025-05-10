@@ -4,7 +4,8 @@ import type { LucideIcon } from 'lucide-react';
 export type UserRole = 'admin' | 'promoter' | 'buyer';
 
 export interface User {
-  id: string;
+  id: string; // Firebase UID
+  uid?: string; // Explicitly Firebase UID, can be same as id
   name: string;
   email: string;
   role: UserRole;
@@ -23,7 +24,7 @@ export interface Event {
   date: string; // ISO string format for date and time
   location: string;
   description: string;
-  promoterId: string;
+  promoterId: string; // This will be the Firebase UID of the promoter
   promoterName?: string; // Denormalized for convenience
   imageUrl: string;
   category: string; // Category name or ID
@@ -48,7 +49,7 @@ export interface OrderItem {
 
 export interface Order {
   id: string;
-  buyerId: string;
+  buyerId: string; // Firebase UID of the buyer
   eventId: string;
   items: OrderItem[];
   totalAmount: number;
@@ -69,3 +70,4 @@ export interface NavItem {
 export interface DashboardConfig {
   sidebarNav: NavItem[];
 }
+

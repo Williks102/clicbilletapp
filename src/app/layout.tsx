@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { Geist } from 'next/font/google'; 
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
-import { BottomNavigationBar } from '@/components/layout/BottomNavigationBar'; // Added import
+import { BottomNavigationBar } from '@/components/layout/BottomNavigationBar';
+import { AuthProvider } from '@/hooks/useAuth'; // Added AuthProvider import
 
 const geist = Geist({
   variable: '--font-geist-sans',
@@ -23,11 +24,13 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${geist.variable} font-sans antialiased flex flex-col min-h-screen`}>
-        <div className="flex-grow pb-16 md:pb-0"> {/* Add padding-bottom for mobile to avoid overlap with bottom nav */}
-          {children}
-        </div>
-        <Toaster />
-        <BottomNavigationBar /> {/* Added BottomNavigationBar */}
+        <AuthProvider> {/* Wrap children with AuthProvider */}
+          <div className="flex-grow pb-16 md:pb-0"> {/* Add padding-bottom for mobile to avoid overlap with bottom nav */}
+            {children}
+          </div>
+          <Toaster />
+          <BottomNavigationBar />
+        </AuthProvider>
       </body>
     </html>
   );

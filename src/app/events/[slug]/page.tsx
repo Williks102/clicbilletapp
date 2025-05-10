@@ -1,7 +1,8 @@
+
 "use client";
 
 import * as React from 'react';
-import { useParams, useRouter, usePathname } from "next/navigation"; // Ensure useRouter and usePathname are from next/navigation
+import { useParams, useRouter, usePathname } from "next/navigation"; 
 import Link from "next/link";
 import Image from "next/image";
 import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData";
@@ -12,28 +13,20 @@ import { Calendar, MapPin, Ticket as TicketIcon, DollarSign, ArrowLeft, Loader2,
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/useAuth'; // Import useAuth
 
 export default function EventDetailPage() {
   const params = useParams();
   const router = useRouter();
   const pathname = usePathname();
   const { toast } = useToast();
+  const { currentUser, loading: authLoading } = useAuth(); // Use useAuth hook
 
-  const [isLoading, setIsLoading] = React.useState(true);
+  const [isLoading, setIsLoading] = React.useState(true); // For event data loading
   const [selectedTickets, setSelectedTickets] = React.useState<Record<string, number>>({});
-  const [isUserLoggedIn, setIsUserLoggedIn] = React.useState(false);
-
-  React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const currentUserEmail = localStorage.getItem('eventConnectCurrentUserEmail');
-      if (currentUserEmail) {
-        // Optionally verify this email exists in eventConnectUserDB for more robustness
-        setIsUserLoggedIn(true);
-      } else {
-        setIsUserLoggedIn(false);
-      }
-    }
-  }, []);
+  
+  // isUserLoggedIn is now derived from currentUser
+  const isUserLoggedIn = !authLoading && !!currentUser;
 
   const slug = typeof params.slug === 'string' ? params.slug : undefined;
 
@@ -49,6 +42,7 @@ export default function EventDetailPage() {
 
   React.useEffect(() => {
     if (slug) {
+      // Simulate event data fetching
       setTimeout(() => {
         if (!event || !event.isPublished) {
           toast({
@@ -58,7 +52,7 @@ export default function EventDetailPage() {
           });
           router.push("/buyer");
         }
-        setIsLoading(false);
+        setIsLoading(false); // Event data loading finished
       }, 300);
     } else if (params.slug) {
         toast({
@@ -113,6 +107,22 @@ export default function EventDetailPage() {
         toast({ title: "Error", description: "Event details not loaded.", variant: "destructive" });
         return;
     }
+    
+    if (authLoading) {
+        toast({ title: "Please wait", description: "Verifying authentication status...", variant: "default" });
+        return;
+    }
+
+    if (!isUserLoggedIn) {
+      localStorage.setItem('redirectAfterLogin', pathname); 
+      toast({
+          title: "Login Required",
+          description: "Please log in or create an account to purchase tickets.",
+          variant: "default",
+      });
+      router.push('/login');
+      return;
+    }
 
     const itemsToCheckout = Object.entries(selectedTickets)
       .filter(([, quantity]) => quantity > 0)
@@ -138,18 +148,6 @@ export default function EventDetailPage() {
 
     try {
       localStorage.setItem('eventCheckoutCart', JSON.stringify(checkoutData));
-      
-      if (!isUserLoggedIn) {
-        localStorage.setItem('redirectAfterLogin', pathname); // Store current path to redirect after login
-        toast({
-            title: "Login Required",
-            description: "Please log in or create an account to purchase tickets.",
-            variant: "default",
-        });
-        router.push('/login');
-        return;
-      }
-      
       router.push('/checkout');
     } catch (error) {
       console.error("Failed to save to localStorage or redirect:", error);
@@ -161,7 +159,7 @@ export default function EventDetailPage() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading || authLoading) { // Check both event data and auth loading
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-background to-secondary/30 p-4">
         <Loader2 className="h-16 w-16 animate-spin text-primary mb-4" />
@@ -171,6 +169,7 @@ export default function EventDetailPage() {
   }
 
   if (!event || !event.isPublished) {
+    // This case is handled by useEffect, but as a fallback
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-background to-secondary/30 p-4 text-center">
          <Info className="h-16 w-16 text-destructive mb-4" />
@@ -307,9 +306,10 @@ export default function EventDetailPage() {
                         size="lg" 
                         className="w-full text-lg py-3" 
                         onClick={handleBuyTickets}
-                        disabled={totalItems === 0 || isLoading}
+                        disabled={totalItems === 0 || authLoading || isLoading} // Disable if auth is loading or event data is loading
                     >
-                      <ShoppingCart className="mr-2 h-5 w-5" /> Buy Tickets ({totalItems})
+                      {authLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ShoppingCart className="mr-2 h-5 w-5" />} 
+                      {authLoading ? "Checking..." : `Buy Tickets (${totalItems})`}
                     </Button>
                   </CardFooter>
                 </>

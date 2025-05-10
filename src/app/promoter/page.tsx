@@ -1,25 +1,77 @@
+
+"use client"; // Required because we use useAuth and useRouter
+
+import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { BarChart3, CalendarDays, PlusCircle, ScanLine, Users, Ticket as TicketIcon } from "lucide-react";
+import { BarChart3, CalendarDays, PlusCircle, ScanLine, Users, Ticket as TicketIcon, Loader2 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
-import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData"; // Assuming promoter1 is the current user
+import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData";
 import { Badge } from "@/components/ui/badge";
-
-
-const promoterId = 'promoter1'; // Hardcoded for now
-const promoterEvents = MOCK_EVENTS.filter(event => event.promoterId === promoterId);
-const upcomingEventsCount = promoterEvents.filter(event => new Date(event.date) >= new Date() && event.isPublished).length;
-const totalTicketsSoldByPromoter = MOCK_TICKET_TYPES
-  .filter(tt => promoterEvents.some(e => e.id === tt.eventId))
-  .reduce((acc, tt) => acc + tt.sold, 0);
-const totalRevenueByPromoter = MOCK_TICKET_TYPES
-  .filter(tt => promoterEvents.some(e => e.id === tt.eventId))
-  .reduce((acc, tt) => acc + (tt.sold * tt.price), 0);
+import { useAuth } from '@/hooks/useAuth';
+import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
 
 
 export default function PromoterOverviewPage() {
-  const latestEvent = promoterEvents.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+  const { currentUser, loading: authLoading } = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  // Filter events and calculate stats based on the current promoter (if available)
+  // These calculations will run once currentUser is loaded.
+  const promoterEvents = React.useMemo(() => {
+    if (!currentUser || currentUser.role !== 'promoter') return [];
+    return MOCK_EVENTS.filter(event => event.promoterId === currentUser.id);
+  }, [currentUser]);
+
+  const upcomingEventsCount = React.useMemo(() => {
+    return promoterEvents.filter(event => new Date(event.date) >= new Date() && event.isPublished).length;
+  }, [promoterEvents]);
+
+  const totalTicketsSoldByPromoter = React.useMemo(() => {
+    if (!currentUser || currentUser.role !== 'promoter') return 0;
+    return MOCK_TICKET_TYPES
+      .filter(tt => promoterEvents.some(e => e.id === tt.eventId))
+      .reduce((acc, tt) => acc + tt.sold, 0);
+  }, [currentUser, promoterEvents]);
+
+  const totalRevenueByPromoter = React.useMemo(() => {
+    if (!currentUser || currentUser.role !== 'promoter') return 0;
+    return MOCK_TICKET_TYPES
+      .filter(tt => promoterEvents.some(e => e.id === tt.eventId))
+      .reduce((acc, tt) => acc + (tt.sold * tt.price), 0);
+  }, [currentUser, promoterEvents]);
+
+  const latestEvent = React.useMemo(() => {
+    return promoterEvents.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+  }, [promoterEvents]);
+
+  React.useEffect(() => {
+    if (!authLoading && (!currentUser || currentUser.role !== 'promoter')) {
+      toast({
+        title: "Access Denied",
+        description: "You need to be logged in as a promoter to view this page.",
+        variant: "destructive"
+      });
+      router.push('/login');
+    }
+  }, [authLoading, currentUser, router, toast]);
+
+  if (authLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[calc(100vh-8rem)]">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        <p className="ml-4 text-lg text-muted-foreground">Loading dashboard...</p>
+      </div>
+    );
+  }
+
+  if (!currentUser || currentUser.role !== 'promoter') {
+    // This should ideally be handled by the redirect in useEffect, but as a fallback.
+    return null; 
+  }
 
   return (
     <div className="space-y-6">
