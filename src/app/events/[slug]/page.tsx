@@ -1,11 +1,10 @@
-
 "use client";
 
 import * as React from 'react';
 import { useParams, useRouter, usePathname } from "next/navigation"; 
 import Link from "next/link";
 import Image from "next/image";
-import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData";
+// MOCK_EVENTS and MOCK_TICKET_TYPES are removed as we fetch from Firestore
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,63 +12,69 @@ import { Calendar, MapPin, Ticket as TicketIcon, DollarSign, ArrowLeft, Loader2,
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/hooks/useAuth'; // Import useAuth
+import { useAuth } from '@/hooks/useAuth';
+import type { Event, TicketType } from '@/lib/types'; // Import Event and TicketType
+import { getEventBySlugOrId, getTicketTypesForEvent } from '@/services/eventService'; // Import Firestore services
 
 export default function EventDetailPage() {
   const params = useParams();
   const router = useRouter();
   const pathname = usePathname();
   const { toast } = useToast();
-  const { currentUser, loading: authLoading } = useAuth(); // Use useAuth hook
+  const { currentUser, loading: authLoading } = useAuth(); 
 
-  const [isLoading, setIsLoading] = React.useState(true); // For event data loading
+  const [eventData, setEventData] = React.useState<Event | null | undefined>(undefined); // undefined: initial, null: not found
+  const [ticketTypesData, setTicketTypesData] = React.useState<TicketType[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true); // For event and ticket data loading
   const [selectedTickets, setSelectedTickets] = React.useState<Record<string, number>>({});
   
-  // isUserLoggedIn is now derived from currentUser
   const isUserLoggedIn = !authLoading && !!currentUser;
-
   const slug = typeof params.slug === 'string' ? params.slug : undefined;
 
-  const event = React.useMemo(() => {
-    if (!slug) return undefined;
-    return MOCK_EVENTS.find((e) => e.slug === slug || e.id === slug);
-  }, [slug]);
-
-  const ticketTypes = React.useMemo(() => {
-    if (!event) return [];
-    return MOCK_TICKET_TYPES.filter(tt => tt.eventId === event.id);
-  }, [event]);
-
   React.useEffect(() => {
-    if (slug) {
-      // Simulate event data fetching
-      setTimeout(() => {
-        if (!event || !event.isPublished) {
+    const fetchEventAndTickets = async () => {
+      if (!slug) {
+        toast({ title: "Error", description: "Invalid event identifier.", variant: "destructive" });
+        router.push("/buyer");
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const fetchedEvent = await getEventBySlugOrId(slug);
+
+        if (!fetchedEvent || !fetchedEvent.isPublished) {
           toast({
             title: "Event Not Found",
             description: "This event may not exist or is not currently available.",
             variant: "destructive",
           });
+          setEventData(null); // Mark as not found
           router.push("/buyer");
+        } else {
+          setEventData(fetchedEvent);
+          const fetchedTicketTypes = await getTicketTypesForEvent(fetchedEvent.id);
+          setTicketTypesData(fetchedTicketTypes);
         }
-        setIsLoading(false); // Event data loading finished
-      }, 300);
-    } else if (params.slug) {
-        toast({
-            title: "Error",
-            description: "Invalid event identifier.",
-            variant: "destructive",
-        });
+      } catch (error) {
+        console.error("Error fetching event details:", error);
+        toast({ title: "Error", description: "Could not load event details.", variant: "destructive" });
+        setEventData(null); // Mark as error/not found
         router.push("/buyer");
+      } finally {
         setIsLoading(false);
-    }
-  }, [slug, event, router, toast, params.slug]);
+      }
+    };
+
+    fetchEventAndTickets();
+  }, [slug, router, toast]);
 
   const handleQuantityChange = (ticketTypeId: string, change: number) => {
     setSelectedTickets(prev => {
       const currentQuantity = prev[ticketTypeId] || 0;
       const newQuantity = Math.max(0, currentQuantity + change); 
-      const ticketType = ticketTypes.find(tt => tt.id === ticketTypeId);
+      const ticketType = ticketTypesData.find(tt => tt.id === ticketTypeId);
       if (ticketType && newQuantity > (ticketType.quantity - ticketType.sold)) {
         toast({
           title: "Limit Reached",
@@ -83,11 +88,11 @@ export default function EventDetailPage() {
   };
 
   const totalAmount = React.useMemo(() => {
-    return ticketTypes.reduce((sum, tt) => {
+    return ticketTypesData.reduce((sum, tt) => {
       const quantity = selectedTickets[tt.id] || 0;
       return sum + (quantity * tt.price);
     }, 0);
-  }, [selectedTickets, ticketTypes]);
+  }, [selectedTickets, ticketTypesData]);
 
   const totalItems = React.useMemo(() => {
     return Object.values(selectedTickets).reduce((sum, quantity) => sum + quantity, 0);
@@ -103,7 +108,7 @@ export default function EventDetailPage() {
       return;
     }
 
-    if (!event) {
+    if (!eventData) {
         toast({ title: "Error", description: "Event details not loaded.", variant: "destructive" });
         return;
     }
@@ -127,7 +132,7 @@ export default function EventDetailPage() {
     const itemsToCheckout = Object.entries(selectedTickets)
       .filter(([, quantity]) => quantity > 0)
       .map(([ticketTypeId, quantity]) => {
-        const ticketType = ticketTypes.find(tt => tt.id === ticketTypeId);
+        const ticketType = ticketTypesData.find(tt => tt.id === ticketTypeId);
         return {
           ticketTypeId: ticketType!.id,
           ticketTypeName: ticketType!.name,
@@ -136,18 +141,18 @@ export default function EventDetailPage() {
         };
       });
 
-    const checkoutData = {
-      eventId: event.id,
-      eventName: event.name,
-      eventDate: event.date,
-      eventLocation: event.location,
-      eventImageUrl: event.imageUrl,
+    const checkoutDataForStorage = {
+      eventId: eventData.id,
+      eventName: eventData.name,
+      eventDate: eventData.date,
+      eventLocation: eventData.location,
+      eventImageUrl: eventData.imageUrl,
       items: itemsToCheckout,
       totalAmount,
     };
 
     try {
-      localStorage.setItem('eventCheckoutCart', JSON.stringify(checkoutData));
+      localStorage.setItem('eventCheckoutCart', JSON.stringify(checkoutDataForStorage));
       router.push('/checkout');
     } catch (error) {
       console.error("Failed to save to localStorage or redirect:", error);
@@ -159,7 +164,7 @@ export default function EventDetailPage() {
     }
   };
 
-  if (isLoading || authLoading) { // Check both event data and auth loading
+  if (isLoading || authLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-background to-secondary/30 p-4">
         <Loader2 className="h-16 w-16 animate-spin text-primary mb-4" />
@@ -168,8 +173,7 @@ export default function EventDetailPage() {
     );
   }
 
-  if (!event || !event.isPublished) {
-    // This case is handled by useEffect, but as a fallback
+  if (!eventData) { // Handles case where event is not found, or not published (after fetch attempt)
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-background to-secondary/30 p-4 text-center">
          <Info className="h-16 w-16 text-destructive mb-4" />
@@ -201,23 +205,23 @@ export default function EventDetailPage() {
             <Card className="shadow-xl overflow-hidden">
               <div className="relative h-64 md:h-96 w-full">
                 <Image 
-                  src={event.imageUrl} 
-                  alt={event.name} 
+                  src={eventData.imageUrl} 
+                  alt={eventData.name} 
                   layout="fill" 
                   objectFit="cover" 
                   data-ai-hint="event banner"
                   priority
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex flex-col justify-end p-6">
-                  <Badge variant="secondary" className="absolute top-4 right-4 text-sm px-3 py-1">{event.category}</Badge>
-                  <h1 className="text-3xl md:text-4xl font-bold text-primary-foreground mb-2 drop-shadow-md">{event.name}</h1>
+                  <Badge variant="secondary" className="absolute top-4 right-4 text-sm px-3 py-1">{eventData.category}</Badge>
+                  <h1 className="text-3xl md:text-4xl font-bold text-primary-foreground mb-2 drop-shadow-md">{eventData.name}</h1>
                   <div className="flex items-center text-sm text-primary-foreground/90 drop-shadow-sm">
                     <Calendar className="h-5 w-5 mr-2" />
-                    <span>{new Date(event.date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} at {new Date(event.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span>{new Date(eventData.date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} at {new Date(eventData.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
                   </div>
                   <div className="flex items-center text-sm text-primary-foreground/90 drop-shadow-sm">
                     <MapPin className="h-5 w-5 mr-2" />
-                    <span>{event.location}</span>
+                    <span>{eventData.location}</span>
                   </div>
                 </div>
               </div>
@@ -228,9 +232,9 @@ export default function EventDetailPage() {
                 <CardTitle className="text-2xl">About this Event</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground whitespace-pre-line leading-relaxed">{event.description}</p>
-                {event.promoterName && (
-                    <p className="text-sm text-muted-foreground mt-4">Organized by: <span className="font-semibold">{event.promoterName}</span></p>
+                <p className="text-muted-foreground whitespace-pre-line leading-relaxed">{eventData.description}</p>
+                {eventData.promoterName && (
+                    <p className="text-sm text-muted-foreground mt-4">Organized by: <span className="font-semibold">{eventData.promoterName}</span></p>
                 )}
               </CardContent>
             </Card>
@@ -247,8 +251,8 @@ export default function EventDetailPage() {
                 <CardDescription>Choose your desired ticket types and quantities.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {ticketTypes.length > 0 ? (
-                  ticketTypes.map(tt => {
+                {ticketTypesData.length > 0 ? (
+                  ticketTypesData.map(tt => {
                     const availableTickets = tt.quantity - tt.sold;
                     return (
                     <div key={tt.id} className="p-4 border rounded-lg bg-secondary/30 hover:shadow-md transition-shadow">
@@ -294,7 +298,7 @@ export default function EventDetailPage() {
                   <p className="text-muted-foreground text-center py-4">No ticket types currently available for this event.</p>
                 )}
               </CardContent>
-              {ticketTypes.length > 0 && (
+              {ticketTypesData.length > 0 && (
                 <>
                   <Separator className="my-0"/>
                   <CardFooter className="flex-col items-stretch p-6 space-y-4">
@@ -306,7 +310,7 @@ export default function EventDetailPage() {
                         size="lg" 
                         className="w-full text-lg py-3" 
                         onClick={handleBuyTickets}
-                        disabled={totalItems === 0 || authLoading || isLoading} // Disable if auth is loading or event data is loading
+                        disabled={totalItems === 0 || authLoading || isLoading}
                     >
                       {authLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ShoppingCart className="mr-2 h-5 w-5" />} 
                       {authLoading ? "Checking..." : `Buy Tickets (${totalItems})`}
@@ -324,11 +328,10 @@ export default function EventDetailPage() {
           <p className="text-muted-foreground">&copy; {new Date().getFullYear()} EventConnect. All rights reserved.</p>
           <div className="flex space-x-4 mt-4 md:mt-0">
             <Link href="/about" className="text-muted-foreground hover:text-primary">About Us</Link>
-            <Link href="#" className="text-muted-foreground hover:text-primary">Privacy Policy</Link>
-            <Link href="#" className="text-muted-foreground hover:text-primary">Terms of Service</Link>
+            <Link href="/confidentiality" className="text-muted-foreground hover:text-primary">Privacy Policy</Link>
+            <Link href="/cgv" className="text-muted-foreground hover:text-primary">Terms of Service</Link>
           </div>
         </div>
       </footer>
     </div>
   );
-}
