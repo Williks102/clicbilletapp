@@ -11,6 +11,7 @@ import type { Event, TicketType } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth'; // Import useAuth
+import { addEvent, addTicketTypesForEvent } from '@/services/eventService'; // Import Firestore services
 
 export default function CreateEventPage() {
   const router = useRouter();
@@ -37,58 +38,58 @@ export default function CreateEventPage() {
             description: "Promoter information not found or invalid. Cannot create event.",
             variant: "destructive",
         });
+        setIsSubmitting(false); // Ensure loading state is reset
         return;
     }
     setIsSubmitting(true);
     console.log("Form submitted for creating event and tickets:", values);
 
-    // Simulate API call to create event and tickets
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    const newEventId = `event${MOCK_EVENTS.length + 1}_${Date.now()}`;
-    const newEvent: Event = {
-      id: newEventId, 
-      promoterId: currentUser.id, // Use logged-in promoter's ID
-      promoterName: currentUser.name, // Use logged-in promoter's name
-      name: values.name,
-      date: values.date.toISOString(),
-      location: values.location,
-      description: values.description,
-      category: values.category, 
-      imageUrl: values.imageUrl || `https://picsum.photos/seed/${encodeURIComponent(values.slug || newEventId)}/600/400`,
-      isPublished: values.isPublished,
-      slug: values.slug,
-    };
+    try {
+      const newEventData: Omit<Event, 'id' | 'promoterName'> = {
+        promoterId: currentUser.id,
+        name: values.name,
+        date: values.date.toISOString(),
+        location: values.location,
+        description: values.description,
+        category: values.category,
+        imageUrl: values.imageUrl || `https://picsum.photos/seed/${encodeURIComponent(values.slug || Date.now().toString())}/600/400`,
+        isPublished: values.isPublished,
+        slug: values.slug,
+      };
 
-    MOCK_EVENTS.push(newEvent);
+      const createdEvent = await addEvent(newEventData, currentUser.name); // Pass promoterName
 
-    if (values.ticketTypes && values.ticketTypes.length > 0) {
-      values.ticketTypes.forEach(ttForm => {
-        const newTicketType: TicketType = {
-          id: `tt_${newEventId}_${MOCK_TICKET_TYPES.length + 1}_${Date.now()}`,
-          eventId: newEventId,
-          name: ttForm.name,
-          price: ttForm.price,
-          quantity: ttForm.quantity,
-          sold: 0,
-        };
-        MOCK_TICKET_TYPES.push(newTicketType);
+      if (values.ticketTypes && values.ticketTypes.length > 0) {
+        const ticketTypesToAdd: Omit<TicketType, 'id' | 'eventId' | 'sold'>[] = values.ticketTypes.map(tt => ({
+          name: tt.name,
+          price: tt.price,
+          quantity: tt.quantity,
+        }));
+        await addTicketTypesForEvent(createdEvent.id, ticketTypesToAdd);
+      } else {
+          toast({
+              title: "Warning",
+              description: `Event "${values.name}" created, but no ticket types were defined. You can add them by editing the event.`,
+              variant: "default",
+              duration: 7000,
+          });
+      }
+
+      toast({
+        title: "Event Created!",
+        description: `"${createdEvent.name}" and its ticket types have been successfully created.`,
       });
-    } else {
+      router.push(`/promoter/events/${createdEvent.slug || createdEvent.id}`);
+    } catch (error) {
+        console.error("Error creating event:", error);
         toast({
-            title: "Warning",
-            description: `Event "${values.name}" created, but no ticket types were defined. You can add them by editing the event.`,
-            variant: "default",
-            duration: 7000,
-        })
+            title: "Event Creation Failed",
+            description: "An unexpected error occurred. Please try again.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsSubmitting(false);
     }
-
-    toast({
-      title: "Event Created!",
-      description: `"${values.name}" and its ticket types have been successfully created.`,
-    });
-    setIsSubmitting(false);
-    router.push(`/promoter/events/${values.slug || newEvent.id}`); 
   };
   
   const defaultNewEventValues: EventFormValues = {

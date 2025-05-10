@@ -4,13 +4,14 @@
 import * as React from 'react';
 import { useParams, useRouter } from "next/navigation";
 import { EventForm, type EventFormValues } from "@/components/promoter/EventForm";
-import { MOCK_EVENTS, MOCK_TICKET_TYPES } from "@/lib/mockData";
+// MOCK_EVENTS and MOCK_TICKET_TYPES removed as we use Firestore
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import type { Event, TicketType } from '@/lib/types';
-import { useAuth } from '@/hooks/useAuth'; // Import useAuth
+import { useAuth } from '@/hooks/useAuth';
+import { getEventBySlugOrId, updateEvent, getTicketTypesForEvent, updateTicketType, addTicketTypeToEvent, deleteTicketTypeFromEvent } from '@/services/eventService'; // Import Firestore services
 
 export default function EditEventPage() {
   const params = useParams();
@@ -22,10 +23,10 @@ export default function EditEventPage() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [initialEventData, setInitialEventData] = React.useState< (Partial<Event> & { ticketTypes?: Partial<TicketType>[] }) | null >(null);
 
-  const slug = typeof params.slug === 'string' ? params.slug : undefined;
+  const slugOrId = typeof params.slug === 'string' ? params.slug : undefined;
   
   React.useEffect(() => {
-    if (authLoading) return; // Wait for auth to load
+    if (authLoading) return;
 
     if (!currentUser || currentUser.role !== 'promoter') {
       toast({ title: "Access Denied", description: "You must be a promoter to edit events.", variant: "destructive" });
@@ -33,113 +34,126 @@ export default function EditEventPage() {
       return;
     }
 
-    if (slug) { 
-        // Simulate fetching event data. In a real app, this would be an API call.
-        // Also, ensure the event belongs to the current promoter.
-        setTimeout(() => {
-            const eventToEdit = MOCK_EVENTS.find((event) => (event.slug === slug || event.id === slug) && event.promoterId === currentUser.id);
-            
-            if (!eventToEdit) {
-                toast({
-                    title: "Error",
-                    description: "Event not found or you don't have permission to edit it.",
-                    variant: "destructive",
+    if (slugOrId) { 
+        const fetchEventData = async () => {
+            try {
+                const eventToEdit = await getEventBySlugOrId(slugOrId);
+                
+                if (!eventToEdit || eventToEdit.promoterId !== currentUser.id) {
+                    toast({
+                        title: "Error",
+                        description: "Event not found or you don't have permission to edit it.",
+                        variant: "destructive",
+                    });
+                    router.push("/promoter/events");
+                    return;
+                }
+                
+                const eventTicketTypes = await getTicketTypesForEvent(eventToEdit.id);
+                setInitialEventData({
+                    ...eventToEdit,
+                    date: eventToEdit.date ? new Date(eventToEdit.date) : undefined, // Ensure date is a Date object
+                    ticketTypes: eventTicketTypes.map(tt => ({...tt})),
                 });
+            } catch (error) {
+                console.error("Error fetching event for edit:", error);
+                toast({ title: "Error", description: "Could not load event data.", variant: "destructive" });
                 router.push("/promoter/events");
+            } finally {
                 setIsLoading(false);
-                return;
             }
-            
-            const eventTicketTypes = MOCK_TICKET_TYPES.filter(tt => tt.eventId === eventToEdit.id);
-            setInitialEventData({
-                ...eventToEdit,
-                date: eventToEdit.date ? new Date(eventToEdit.date) : undefined,
-                ticketTypes: eventTicketTypes.map(tt => ({...tt})),
-            });
-            setIsLoading(false);
-        }, 500); 
+        };
+        fetchEventData();
     } else if (params.slug) { 
         toast({ title: "Error", description: "Invalid event identifier.", variant: "destructive" });
         router.push("/promoter/events");
         setIsLoading(false);
     }
-  }, [slug, router, toast, params.slug, currentUser, authLoading]);
+  }, [slugOrId, router, toast, params.slug, currentUser, authLoading]);
 
 
   const handleSubmit = async (values: EventFormValues) => {
     if (!initialEventData || !initialEventData.id || !currentUser || currentUser.role !== 'promoter' || initialEventData.promoterId !== currentUser.id) {
         toast({ title: "Error", description: "Original event data not found or permission denied.", variant: "destructive" });
+        setIsSubmitting(false); // Ensure loading state is reset
         return;
     }
     setIsSubmitting(true);
     
-    // Simulate API call for update
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    const eventIndex = MOCK_EVENTS.findIndex(e => e.id === initialEventData.id);
-    if (eventIndex !== -1) {
-        MOCK_EVENTS[eventIndex] = {
-            ...MOCK_EVENTS[eventIndex],
-            id: initialEventData.id,
+    try {
+        const eventUpdateData: Partial<Event> = {
             name: values.name,
             date: values.date.toISOString(), 
             location: values.location,
             description: values.description,
             category: values.category,
-            imageUrl: values.imageUrl || MOCK_EVENTS[eventIndex].imageUrl,
+            imageUrl: values.imageUrl || initialEventData.imageUrl, // Keep old if new is empty
             isPublished: values.isPublished,
             slug: values.slug,
-            // promoterId and promoterName remain unchanged from original
+            // promoterId and promoterName should not be changed here
         };
-    }
+        await updateEvent(initialEventData.id, eventUpdateData);
 
-    const existingTicketTypeIds = initialEventData.ticketTypes?.map(tt => tt.id).filter(id => !!id) || [];
-    const submittedTicketTypeIds = values.ticketTypes?.map(tt => tt.id).filter(id => !!id) || [];
+        const existingTicketTypeIds = initialEventData.ticketTypes?.map(tt => tt.id).filter(id => !!id) as string[] || [];
+        const submittedTicketTypeIds = values.ticketTypes?.map(tt => tt.id).filter(id => !!id) as string[] || [];
 
-    values.ticketTypes?.forEach(submittedTT => {
-        if (submittedTT.id && existingTicketTypeIds.includes(submittedTT.id)) {
-            const ttIndex = MOCK_TICKET_TYPES.findIndex(tt => tt.id === submittedTT.id);
-            if (ttIndex > -1) {
-                MOCK_TICKET_TYPES[ttIndex] = {
-                    ...MOCK_TICKET_TYPES[ttIndex],
-                    ...submittedTT,
-                    eventId: initialEventData.id!,
+        // Update or Add ticket types
+        if (values.ticketTypes) {
+            for (const submittedTT of values.ticketTypes) {
+                const { id, ...ttData } = submittedTT; // sold should not be updated here
+                const ttToSave: Omit<TicketType, 'id' | 'eventId' | 'sold'> = {
+                    name: ttData.name,
+                    price: ttData.price,
+                    quantity: ttData.quantity,
                 };
+
+                if (id && existingTicketTypeIds.includes(id)) {
+                    // Update existing ticket type (cannot update 'sold' from form)
+                    const originalTT = initialEventData.ticketTypes?.find(t => t.id === id);
+                    await updateTicketType(initialEventData.id!, id, {
+                        name: submittedTT.name,
+                        price: submittedTT.price,
+                        quantity: submittedTT.quantity,
+                        sold: originalTT?.sold || 0, // Preserve original sold count
+                    } as TicketType);
+                } else { 
+                    // Add new ticket type
+                    await addTicketTypeToEvent(initialEventData.id!, ttToSave);
+                }
             }
-        } else { 
-            const newTT: TicketType = {
-                id: `tt_${initialEventData.id}_${MOCK_TICKET_TYPES.length + 1}_${Date.now()}`,
-                eventId: initialEventData.id!,
-                name: submittedTT.name,
-                price: submittedTT.price,
-                quantity: submittedTT.quantity,
-                sold: 0, 
-            };
-            MOCK_TICKET_TYPES.push(newTT);
         }
-    });
 
-    const idsToRemove = existingTicketTypeIds.filter(id => !submittedTicketTypeIds.includes(id));
-    idsToRemove.forEach(idToRemove => {
-        const ttIndex = MOCK_TICKET_TYPES.findIndex(tt => tt.id === idToRemove && tt.eventId === initialEventData.id);
-        if (ttIndex > -1 && MOCK_TICKET_TYPES[ttIndex].sold === 0) {
-            MOCK_TICKET_TYPES.splice(ttIndex, 1);
-        } else if (ttIndex > -1 && MOCK_TICKET_TYPES[ttIndex].sold > 0) {
-             toast({
-                title: "Info",
-                description: `Ticket type "${MOCK_TICKET_TYPES[ttIndex].name}" was not removed because it has sales.`,
-                variant: "default",
-                duration: 5000
-            });
+        // Delete ticket types that were removed from the form
+        const idsToRemove = existingTicketTypeIds.filter(id => !submittedTicketTypeIds.includes(id));
+        for (const idToRemove of idsToRemove) {
+            const originalTT = initialEventData.ticketTypes?.find(t => t.id === idToRemove);
+            if (originalTT && originalTT.sold === 0) {
+                await deleteTicketTypeFromEvent(initialEventData.id!, idToRemove);
+            } else if (originalTT && originalTT.sold && originalTT.sold > 0) {
+                toast({
+                    title: "Info",
+                    description: `Ticket type "${originalTT.name}" was not removed because it has sales.`,
+                    variant: "default",
+                    duration: 5000
+                });
+            }
         }
-    });
 
-    toast({
-      title: "Event Updated!",
-      description: `"${values.name}" and its ticket types have been successfully updated.`,
-    });
-    setIsSubmitting(false);
-    router.push(`/promoter/events/${values.slug || initialEventData.id}`); 
+        toast({
+          title: "Event Updated!",
+          description: `"${values.name}" and its ticket types have been successfully updated.`,
+        });
+        router.push(`/promoter/events/${values.slug || initialEventData.id}`); 
+    } catch (error) {
+        console.error("Error updating event:", error);
+        toast({
+            title: "Event Update Failed",
+            description: "An unexpected error occurred. Please try again.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   if (authLoading || isLoading || !initialEventData) {
@@ -160,7 +174,7 @@ export default function EditEventPage() {
         </Button>
       <EventForm 
         onSubmit={handleSubmit} 
-        defaultValues={initialEventData} 
+        defaultValues={initialEventData as EventFormValues}  // Cast as defaultValues are partial
         isEditing={true}
         isLoading={isSubmitting}
       />
