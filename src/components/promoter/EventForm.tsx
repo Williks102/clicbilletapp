@@ -1,12 +1,11 @@
-
 "use client";
 
 import * as React from 'react';
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form"; // Added useFieldArray
 import { z } from "zod";
 import { format } from "date-fns";
-import { CalendarIcon, Loader2 } from "lucide-react";
+import { CalendarIcon, Loader2, PlusCircle, Trash2, Ticket, DollarSign, Hash } from "lucide-react"; // Added icons
 
 import { Button } from "@/components/ui/button";
 import {
@@ -25,12 +24,21 @@ import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { MOCK_CATEGORIES } from "@/lib/mockData";
+import { MOCK_CATEGORIES, MOCK_TICKET_TYPES } from "@/lib/mockData";
 import { cn } from "@/lib/utils";
-import type { Event } from '@/lib/types';
+import type { Event, TicketType } from '@/lib/types';
 import Image from 'next/image';
-import { getIconComponentByName } from '@/lib/iconMap'; // Added import
+import { getIconComponentByName } from '@/lib/iconMap';
+import { ticketTypeFormSchema as individualTicketTypeSchema } from '@/components/promoter/TicketTypeForm'; // Reuse schema
 
+// Define schema for a single ticket type within the event form
+const ticketTypeSchema = z.object({
+  id: z.string().optional(), // For existing ticket types during edit
+  name: z.string().min(2, { message: "Ticket name must be at least 2 characters." }).max(50, { message: "Ticket name must be 50 characters or less." }),
+  price: z.coerce.number().min(0, { message: "Price must be a positive number or zero." }).multipleOf(0.01, {message: "Price must have at most 2 decimal places."}),
+  quantity: z.coerce.number().int({ message: "Quantity must be a whole number." }).min(1, { message: "Quantity must be at least 1." }),
+  sold: z.coerce.number().optional().default(0), // Keep track of sold, mainly for edits
+});
 
 export const eventFormSchema = z.object({
   name: z.string().min(3, { message: "Event name must be at least 3 characters." }),
@@ -40,11 +48,10 @@ export const eventFormSchema = z.object({
   category: z.string({ required_error: "Category is required." }).min(1, { message: "Category is required." }),
   imageUrl: z.string().refine(
     (val) => {
-      if (!val || val === "") return true; // Optional field, empty string is allowed
-      if (val.startsWith("data:image/")) { // Check for data URI
+      if (!val || val === "") return true; 
+      if (val.startsWith("data:image/")) { 
         return true;
       }
-      // Check for valid URL
       try {
         new URL(val);
         return true;
@@ -53,17 +60,18 @@ export const eventFormSchema = z.object({
       }
     },
     { message: "Please enter a valid image URL or upload an image file." }
-  ).optional().or(z.literal("")), // Allow undefined or empty string
+  ).optional().or(z.literal("")),
   isPublished: z.boolean().default(false),
   slug: z.string().min(3, { message: "Slug must be at least 3 characters." })
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: "Slug must be lowercase alphanumeric with hyphens, e.g., 'my-event-slug'." }),
+  ticketTypes: z.array(ticketTypeSchema).min(0, { message: "Please add at least one ticket type." }).optional().default([]), // Ticket types array
 });
 
 export type EventFormValues = z.infer<typeof eventFormSchema>;
 
 interface EventFormProps {
   onSubmit: (values: EventFormValues) => Promise<void>;
-  defaultValues?: Partial<Event>;
+  defaultValues?: Partial<Event> & { ticketTypes?: Partial<TicketType>[] }; // Updated defaultValues
   isEditing?: boolean;
   isLoading?: boolean;
 }
@@ -80,7 +88,19 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
       imageUrl: defaultValues?.imageUrl || "",
       isPublished: defaultValues?.isPublished || false,
       slug: defaultValues?.slug || "",
+      ticketTypes: defaultValues?.ticketTypes?.map(tt => ({ // Map ticket types for form
+        id: tt.id,
+        name: tt.name || '',
+        price: tt.price || 0,
+        quantity: tt.quantity || 100,
+        sold: tt.sold || 0,
+      })) || [],
     },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "ticketTypes",
   });
 
   const [imagePreview, setImagePreview] = React.useState<string | null>(null);
@@ -134,16 +154,17 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
 
 
   return (
-    <Card className="w-full max-w-2xl mx-auto shadow-xl">
+    <Card className="w-full max-w-3xl mx-auto shadow-xl"> {/* Increased max-width for ticket types */}
       <CardHeader>
         <CardTitle className="text-3xl">{isEditing ? "Edit Event" : "Create New Event"}</CardTitle>
         <CardDescription>
-          {isEditing ? "Update the details of your event." : "Fill in the details to launch your new event."}
+          {isEditing ? "Update the details of your event and its ticket types." : "Fill in the details to launch your new event, including ticket types."}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            {/* Event Details Fields (Name, Slug, Date, Location, etc.) */}
             <FormField
               control={form.control}
               name="name"
@@ -335,12 +356,92 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                 </FormItem>
               )}
             />
+            
+            {/* Ticket Types Section */}
+            <div className="space-y-6 border-t pt-6">
+              <div className="flex justify-between items-center">
+                <div>
+                    <h3 className="text-xl font-semibold">Ticket Types</h3>
+                    <p className="text-sm text-muted-foreground">Define the different tickets available for your event.</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => append({ name: "", price: 0, quantity: 100, sold:0 })}
+                  disabled={isLoading}
+                >
+                  <PlusCircle className="mr-2 h-4 w-4" /> Add Ticket Type
+                </Button>
+              </div>
+
+              {fields.map((item, index) => (
+                <div key={item.id} className="p-4 border rounded-lg space-y-4 bg-secondary/30 relative">
+                   <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => remove(index)}
+                    className="absolute top-2 right-2 text-destructive hover:bg-destructive/10"
+                    disabled={isLoading}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span className="sr-only">Remove Ticket Type</span>
+                  </Button>
+                  <FormField
+                    control={form.control}
+                    name={`ticketTypes.${index}.name`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="flex items-center"><Ticket className="mr-2 h-4 w-4 text-muted-foreground"/>Ticket Name/Category</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., General Admission, VIP" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name={`ticketTypes.${index}.price`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center"><DollarSign className="mr-2 h-4 w-4 text-muted-foreground"/>Price</FormLabel>
+                          <FormControl>
+                            <Input type="number" step="0.01" placeholder="e.g., 25.00" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`ticketTypes.${index}.quantity`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center"><Hash className="mr-2 h-4 w-4 text-muted-foreground"/>Quantity Available</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="e.g., 100" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+              ))}
+              {form.formState.errors.ticketTypes && (
+                  <FormMessage>{form.formState.errors.ticketTypes.message || form.formState.errors.ticketTypes.root?.message}</FormMessage>
+              )}
+            </div>
+
 
             <FormField
               control={form.control}
               name="isPublished"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm">
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm mt-8">
                   <div className="space-y-0.5">
                     <FormLabel className="text-base">
                       Publish Event
@@ -366,7 +467,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                   {isEditing ? "Saving Changes..." : "Creating Event..."}
                 </>
               ) : (
-                isEditing ? "Save Changes" : "Create Event"
+                isEditing ? "Save Changes" : "Create Event & Tickets"
               )}
             </Button>
           </form>

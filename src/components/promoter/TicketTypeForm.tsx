@@ -20,9 +20,11 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
 export const ticketTypeFormSchema = z.object({
+  id: z.string().optional(), // For existing ticket types during edit
   name: z.string().min(2, { message: "Ticket type name must be at least 2 characters." }).max(50, { message: "Ticket type name must be 50 characters or less." }),
   price: z.coerce.number().min(0, { message: "Price must be a positive number or zero." }).multipleOf(0.01, {message: "Price must have at most 2 decimal places."}),
   quantity: z.coerce.number().int({ message: "Quantity must be a whole number." }).min(1, { message: "Quantity must be at least 1." }),
+  sold: z.coerce.number().optional().default(0), // For tracking, mainly relevant if editing existing
 });
 
 export type TicketTypeFormValues = z.infer<typeof ticketTypeFormSchema>;
@@ -31,8 +33,8 @@ interface TicketTypeFormProps {
   onSubmit: (values: TicketTypeFormValues) => Promise<void>;
   isLoading?: boolean;
   defaultValues?: Partial<TicketTypeFormValues>;
-  isEditing?: boolean; // Added prop
-  onCancelEdit?: () => void; // Optional: Callback for canceling edit mode
+  isEditing?: boolean; 
+  onCancelEdit?: () => void; 
 }
 
 export function TicketTypeForm({ 
@@ -44,22 +46,22 @@ export function TicketTypeForm({
 }: TicketTypeFormProps) {
   const form = useForm<TicketTypeFormValues>({
     resolver: zodResolver(ticketTypeFormSchema),
-    // Ensure defaultValues are set when the component initializes or when defaultValues prop changes.
-    // The `key` prop on the component instance in the parent might be needed for full re-initialization if `defaultValues` change dynamically for an existing instance.
-    // Or, use form.reset in a useEffect hook.
     defaultValues: {
+      id: defaultValues?.id || undefined,
       name: defaultValues?.name || "",
       price: defaultValues?.price || 0,
       quantity: defaultValues?.quantity || 100,
+      sold: defaultValues?.sold || 0,
     },
   });
 
-  // Effect to reset form when defaultValues change (e.g., when switching to edit mode)
   React.useEffect(() => {
     form.reset({
+      id: defaultValues?.id || undefined,
       name: defaultValues?.name || "",
       price: defaultValues?.price || 0,
       quantity: defaultValues?.quantity || 100,
+      sold: defaultValues?.sold || 0,
     });
   }, [defaultValues, form]);
 
