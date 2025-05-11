@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -25,7 +24,7 @@ const signupFormSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
   password: z.string().min(6, { message: "Password must be at least 6 characters." }),
   confirmPassword: z.string(),
-  role: z.enum(['buyer', 'promoter', 'admin'], { required_error: "Please select a role." }), // Added 'admin'
+  role: z.enum(['buyer', 'promoter', 'admin'], { required_error: "Please select a role." }),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match.",
   path: ["confirmPassword"], // Path of error
@@ -56,6 +55,11 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       const firebaseUser = userCredential.user;
 
+      // Ensure firebaseUser and uid are available before proceeding
+      if (!firebaseUser || !firebaseUser.uid) {
+        throw new Error("User creation failed, no user ID returned.");
+      }
+      
       await createUserProfile(firebaseUser.uid, values.email, values.fullName, values.role as UserRole);
       
       localStorage.setItem('eventConnectCurrentUserRole', values.role as UserRole);
@@ -76,12 +80,30 @@ export default function SignupPage() {
 
     } catch (error: any) {
       console.error("Signup error:", error);
-      let errorMessage = "An unexpected error occurred during signup.";
-      if (error.code === 'auth/email-already-in-use') {
-        errorMessage = "This email address is already in use. Please login or use a different email.";
-      } else if (error.code === 'auth/weak-password') {
-        errorMessage = "The password is too weak. Please choose a stronger password.";
+      let errorMessage = "An unexpected error occurred during signup. Please check the console for more details.";
+      
+      if (error.code) { // Check if it's a Firebase Auth error with a code
+        switch (error.code) {
+          case 'auth/email-already-in-use':
+            errorMessage = "This email address is already in use. Please login or use a different email.";
+            break;
+          case 'auth/weak-password':
+            errorMessage = "The password is too weak. Please choose a stronger password (at least 6 characters).";
+            break;
+          case 'auth/invalid-email':
+            errorMessage = "The email address is not valid. Please enter a correct email format.";
+            break;
+          // Add other specific Firebase Auth error codes as needed
+          default:
+            errorMessage = `An authentication error occurred: ${error.message}`;
+            break;
+        }
+      } else if (error.message) {
+        // This could be an error from createUserProfile (e.g., Firestore permission denied)
+        // or the custom error thrown above if firebaseUser.uid was missing.
+        errorMessage = `Signup process failed: ${error.message}. This could be due to an issue saving your profile. Please check Firestore permissions or try again.`;
       }
+      
       toast({ title: "Signup Failed", description: errorMessage, variant: "destructive" });
     } finally {
       setIsLoading(false);
@@ -172,7 +194,7 @@ export default function SignupPage() {
                       <SelectContent>
                         <SelectItem value="buyer">Ticket Buyer</SelectItem>
                         <SelectItem value="promoter">Event Promoter</SelectItem>
-                        <SelectItem value="admin">Administrator (Dev)</SelectItem> 
+                        <SelectItem value="admin">Administrator</SelectItem> 
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -197,4 +219,3 @@ export default function SignupPage() {
     </div>
   );
 }
-
