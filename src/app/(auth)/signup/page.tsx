@@ -4,7 +4,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label"; // Label can be removed if FormLabel is used everywhere
+// Label can be removed if FormLabel is used everywhere
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Ticket, Loader2 } from "lucide-react";
@@ -25,7 +25,7 @@ const signupFormSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
   password: z.string().min(6, { message: "Password must be at least 6 characters." }),
   confirmPassword: z.string(),
-  role: z.enum(['buyer', 'promoter'], { required_error: "Please select a role." }),
+  role: z.enum(['buyer', 'promoter', 'admin'], { required_error: "Please select a role." }), // Added 'admin'
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match.",
   path: ["confirmPassword"], // Path of error
@@ -58,8 +58,6 @@ export default function SignupPage() {
 
       await createUserProfile(firebaseUser.uid, values.email, values.fullName, values.role as UserRole);
       
-      // Store role in localStorage to assist with redirection logic after signup or on re-visits before full auth state sync
-      // This is a helper and primary role check should still come from a secure source like Firestore/auth claims on page loads
       localStorage.setItem('eventConnectCurrentUserRole', values.role as UserRole);
 
       toast({
@@ -68,11 +66,11 @@ export default function SignupPage() {
       });
 
       // Redirect based on role
-      if (values.role === 'promoter') {
-        router.push('/promoter');
-      } else if (values.role === 'admin') { // Though admin signup isn't typically public
+      if (values.role === 'admin') {
         router.push('/admin');
-      } else { // Default to buyer
+      } else if (values.role === 'promoter') {
+        router.push('/promoter');
+      } else { 
         router.push('/buyer');
       }
 
@@ -174,6 +172,7 @@ export default function SignupPage() {
                       <SelectContent>
                         <SelectItem value="buyer">Ticket Buyer</SelectItem>
                         <SelectItem value="promoter">Event Promoter</SelectItem>
+                        <SelectItem value="admin">Administrator (Dev)</SelectItem> 
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -198,3 +197,4 @@ export default function SignupPage() {
     </div>
   );
 }
+
