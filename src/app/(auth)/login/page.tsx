@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -11,9 +10,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { auth } from "@/lib/firebase"; 
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { getUserProfile } from "@/services/userService"; 
+// import { auth } from "@/lib/firebase"; 
+// import { signInWithEmailAndPassword } from "firebase/auth";
+// import { getUserProfile } from "@/services/userService"; 
 import type { UserRole } from "@/lib/types";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,6 +24,13 @@ const loginFormSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginFormSchema>;
+
+// Mock admin user for testing when auth is disabled
+const MOCK_LOGIN_USER = {
+  name: 'Mock Admin User',
+  email: 'admin@example.com',
+  role: 'admin' as UserRole,
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -42,30 +48,25 @@ export default function LoginPage() {
   const handleLogin = async (values: LoginFormValues) => {
     setIsLoading(true);
 
-    try {
-      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
-      const firebaseUser = userCredential.user;
-      const userProfile = await getUserProfile(firebaseUser.uid);
+    // Simulate a delay for API call
+    await new Promise(resolve => setTimeout(resolve, 1000));
 
-      if (!userProfile) {
-        toast({ title: "Login Failed", description: "User profile not found. Please contact support.", variant: "destructive" });
-        setIsLoading(false);
-        return;
-      }
-      
-      const userRole: UserRole = userProfile.role;
+    // Bypass Firebase auth and simulate successful login with mock admin user
+    // This is for testing purposes when real authentication is temporarily disabled.
+    try {
+      const userRole: UserRole = MOCK_LOGIN_USER.role;
       localStorage.setItem('eventConnectCurrentUserRole', userRole);
 
       toast({
-          title: "Login Successful!",
-          description: `Welcome back, ${userProfile.name || values.email}!`,
+          title: "Login Successful (Mocked)!",
+          description: `Welcome back, ${MOCK_LOGIN_USER.name}! Logged in as ${userRole}.`,
       });
       
       if (typeof window !== 'undefined') {
-          const redirectPath = localStorage.getItem('redirectAfterLogin');
-          if (redirectPath) {
+          const redirectAfterLogin = localStorage.getItem('redirectAfterLogin');
+          if (redirectAfterLogin) {
               localStorage.removeItem('redirectAfterLogin');
-              router.push(redirectPath);
+              router.push(redirectAfterLogin);
               setIsLoading(false);
               return; 
           }
@@ -79,13 +80,9 @@ export default function LoginPage() {
         router.push('/buyer');
       }
 
-    } catch (error: any) {
-      console.error("Login error:", error);
-      let errorMessage = "An unexpected error occurred during login.";
-      if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-        errorMessage = "Invalid email or password. Please try again.";
-      }
-      toast({ title: "Login Failed", description: errorMessage, variant: "destructive" });
+    } catch (error: any) { // Should not be reached with mocked login unless localStorage fails
+      console.error("Mock Login error:", error);
+      toast({ title: "Login Failed", description: "An unexpected error occurred during mock login.", variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
