@@ -19,6 +19,8 @@ import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Trash2, Palette, Loader2, Shapes, AlertTriangle } from 'lucide-react';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 
+const NO_ICON_VALUE = "NO_ICON_SELECTED";
+
 const categoryFormSchema = z.object({
   name: z.string().min(2, { message: "Category name must be at least 2 characters." }),
   iconName: z.string().optional(),
@@ -37,7 +39,7 @@ export default function AdminCategoriesPage() {
     resolver: zodResolver(categoryFormSchema),
     defaultValues: {
       name: "",
-      iconName: "",
+      iconName: NO_ICON_VALUE, // Default to "No Icon"
     },
   });
 
@@ -65,7 +67,7 @@ export default function AdminCategoriesPage() {
     try {
       const newCategoryData: Omit<EventCategory, 'id'> = {
         name: values.name,
-        iconName: values.iconName || undefined,
+        iconName: values.iconName === NO_ICON_VALUE ? undefined : values.iconName,
       };
       const addedCategory = await addCategory(newCategoryData);
       setCategories(prev => [...prev, addedCategory].sort((a, b) => a.name.localeCompare(b.name)));
@@ -73,7 +75,7 @@ export default function AdminCategoriesPage() {
         title: "Category Added",
         description: `"${values.name}" has been successfully added.`,
       });
-      form.reset();
+      form.reset({ name: "", iconName: NO_ICON_VALUE });
     } catch (err) {
       console.error(err);
       setError(`Failed to add category "${values.name}". Please try again.`);
@@ -153,14 +155,14 @@ export default function AdminCategoriesPage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Icon (Optional)</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isSubmitting}>
+                        <Select onValueChange={field.onChange} value={field.value || NO_ICON_VALUE} disabled={isSubmitting}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select an icon" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="">No Icon</SelectItem>
+                            <SelectItem value={NO_ICON_VALUE}>No Icon</SelectItem>
                             {selectableIcons.map(icon => {
                               const IconComp = icon.component;
                               return (
@@ -265,3 +267,4 @@ export default function AdminCategoriesPage() {
     </div>
   );
 }
+
