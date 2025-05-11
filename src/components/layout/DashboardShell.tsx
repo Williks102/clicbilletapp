@@ -1,7 +1,7 @@
 
 "use client";
 
-import type * as React from "react";
+import * as React from "react"; // Added this line
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Ticket as AppIcon, LogOut, UserCircle, Bell, Search as SearchIcon, Settings as SettingsIcon, Loader2 } from "lucide-react";
