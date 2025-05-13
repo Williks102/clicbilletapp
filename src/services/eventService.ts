@@ -34,18 +34,20 @@ const eventToServer = (eventData: Partial<Event>): any => {
   } else if (data.date && data.date instanceof Date) {
     data.date = Timestamp.fromDate(data.date);
   }
+  // Ensure promoterName is included if available from eventData
+  if (eventData.promoterName && !data.promoterName) {
+    data.promoterName = eventData.promoterName;
+  }
   return data;
 };
 
 
 // Event functions
-export async function addEvent(eventData: Omit<Event, 'id' | 'promoterName'>, promoterName: string): Promise<Event> {
+export async function addEvent(eventData: Omit<Event, 'id'>): Promise<Event> {
   try {
-    const eventRef = await addDoc(collection(db, EVENTS_COLLECTION), eventToServer({
-      ...eventData,
-      promoterName: promoterName, // Add promoterName here
-    }));
-    return { id: eventRef.id, ...eventData, promoterName } as Event;
+    // promoterName should be part of eventData now
+    const eventRef = await addDoc(collection(db, EVENTS_COLLECTION), eventToServer(eventData));
+    return { id: eventRef.id, ...eventData } as Event; // Return the full event data
   } catch (error) {
     console.error("Error adding event: ", error);
     throw error;
@@ -90,6 +92,7 @@ export async function getEventBySlugOrId(slugOrId: string): Promise<Event | null
     }
     // If not found by slug, try by ID (assuming it might be an ID)
     // Basic check to see if it might be a Firestore ID (alphanumeric, 20 chars)
+    // Firestore IDs are typically 20 characters long and alphanumeric.
     if (/^[a-zA-Z0-9]{20}$/.test(slugOrId)) {
         event = await getEventById(slugOrId);
         if (event) {
@@ -191,7 +194,9 @@ export async function addTicketTypesForEvent(eventId: string, ticketTypesData: O
 
 export async function getTicketTypesForEvent(eventId: string): Promise<TicketType[]> {
   try {
-    const ticketTypesSnapshot = await getDocs(collection(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION));
+    const ticketTypesCollectionRef = collection(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION);
+    const q = query(ticketTypesCollectionRef, orderBy("price")); // Order by price by default
+    const ticketTypesSnapshot = await getDocs(q);
     return ticketTypesSnapshot.docs.map(doc => ({
       id: doc.id,
       eventId,
@@ -230,6 +235,23 @@ export async function deleteTicketTypeFromEvent(eventId: string, ticketTypeId: s
     }
   } catch (error) {
     console.error("Error deleting ticket type from event: ", error);
+    throw error;
+  }
+}
+
+export async function getEventsByCategory(categoryName: string): Promise<Event[]> {
+  try {
+    const eventsCollection = collection(db, EVENTS_COLLECTION);
+    const q = query(
+      eventsCollection, 
+      where("category", "==", categoryName),
+      where("isPublished", "==", true), // Typically, only show published events
+      orderBy("date", "desc")
+    );
+    const eventSnapshot = await getDocs(q);
+    return eventSnapshot.docs.map(doc => eventToClient({ id: doc.id, ...doc.data() }));
+  } catch (error) {
+    console.error(`Error fetching events for category ${categoryName}: `, error);
     throw error;
   }
 }

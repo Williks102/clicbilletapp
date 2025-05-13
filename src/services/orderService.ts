@@ -85,14 +85,12 @@ export async function updateTicketSoldCount(eventId: string, ticketTypeId: strin
         throw new Error(`Ticket type ${ticketTypeId} does not exist for event ${eventId}.`);
       }
       const currentSold = ticketTypeSnap.data().sold || 0;
+      const totalQuantity = ticketTypeSnap.data().quantity;
       const newSold = currentSold + quantitySold;
       
-      // Optional: Add a check here to ensure newSold doesn't exceed total quantity if needed,
-      // though this should ideally be checked before calling this function.
-      // const totalQuantity = ticketTypeSnap.data().quantity;
-      // if (newSold > totalQuantity) {
-      //   throw new Error("Cannot sell more tickets than available.");
-      // }
+      if (newSold > totalQuantity) {
+         throw new Error(`Cannot sell ${quantitySold} tickets. Only ${totalQuantity - currentSold} of ${totalQuantity} available for ticket type ${ticketTypeSnap.data().name}.`);
+      }
 
       transaction.update(ticketTypeRef, { sold: newSold });
     });
@@ -110,6 +108,18 @@ export async function getAllOrders(): Promise<Order[]> {
     return orderSnapshot.docs.map(doc => orderToClient({ id: doc.id, ...doc.data() }));
   } catch (error) {
     console.error("Error fetching all orders: ", error);
+    throw error;
+  }
+}
+
+export async function getOrdersByEventId(eventId: string): Promise<Order[]> {
+  try {
+    const ordersCollection = collection(db, ORDERS_COLLECTION);
+    const q = query(ordersCollection, where("eventId", "==", eventId), orderBy("orderDate", "desc"));
+    const orderSnapshot = await getDocs(q);
+    return orderSnapshot.docs.map(doc => orderToClient({ id: doc.id, ...doc.data() }));
+  } catch (error) {
+    console.error(`Error fetching orders for event ID ${eventId}: `, error);
     throw error;
   }
 }

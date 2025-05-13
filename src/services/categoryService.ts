@@ -26,7 +26,7 @@ export async function getCategories(): Promise<EventCategory[]> {
 export async function addCategory(categoryData: Omit<EventCategory, 'id'>): Promise<EventCategory> {
   try {
     // Create a slug-like ID from the name for consistency if desired, or let Firestore auto-generate
-    const categoryId = categoryData.name.toLowerCase().replace(/\s+/g, '-') + `-${Date.now()}`;
+    const categoryId = categoryData.name.toLowerCase().replace(/\s+/g, '-') + `-${Date.now().toString().slice(-5)}`; // Shorter timestamp
     const categoryRef = doc(db, CATEGORIES_COLLECTION, categoryId);
     await setDoc(categoryRef, categoryData);
     return { id: categoryId, ...categoryData };
@@ -42,6 +42,21 @@ export async function deleteCategory(categoryId: string): Promise<void> {
     await deleteDoc(categoryDoc);
   } catch (error) {
     console.error("Error deleting category: ", error);
+    throw error;
+  }
+}
+
+// Function to get a category by its ID - useful for verification or display
+export async function getCategoryById(categoryId: string): Promise<EventCategory | null> {
+  try {
+    const categoryDocRef = doc(db, CATEGORIES_COLLECTION, categoryId);
+    const categoryDoc = await getDoc(categoryDocRef);
+    if (categoryDoc.exists()) {
+      return { id: categoryDoc.id, ...categoryDoc.data() } as EventCategory;
+    }
+    return null;
+  } catch (error) {
+    console.error(`Error fetching category by ID ${categoryId}: `, error);
     throw error;
   }
 }
