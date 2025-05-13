@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -7,10 +8,10 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { auth } from "@/lib/firebase"; 
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, sendEmailVerification } from "firebase/auth"; // Added sendEmailVerification
 import { getUserProfile } from "@/services/userService"; 
 import type { UserRole } from "@/lib/types";
 import { useForm } from "react-hook-form";
@@ -37,6 +38,28 @@ export default function LoginPage() {
     },
   });
 
+  const handleResendVerificationEmail = async (user: any) => {
+    setIsLoading(true);
+    try {
+      await sendEmailVerification(user);
+      toast({
+        title: "Verification Email Sent",
+        description: "A new verification email has been sent. Please check your inbox.",
+        duration: 7000,
+      });
+    } catch (error) {
+      console.error("Error resending verification email:", error);
+      toast({
+        title: "Error",
+        description: "Could not resend verification email. Please try again later.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+
   const handleLogin = async (values: LoginFormValues) => {
     setIsLoading(true);
 
@@ -44,6 +67,23 @@ export default function LoginPage() {
       // Sign in with Firebase Auth
       const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
       const firebaseUser = userCredential.user;
+
+      if (!firebaseUser.emailVerified) {
+        toast({
+          title: "Email Not Verified",
+          description: "Please verify your email address before logging in. Check your inbox for the verification email.",
+          variant: "destructive",
+          duration: 7000,
+          action: (
+            <Button variant="outline" size="sm" onClick={() => handleResendVerificationEmail(firebaseUser)}>
+              Resend Email
+            </Button>
+          ),
+        });
+        await auth.signOut(); // Sign out user as email is not verified
+        setIsLoading(false);
+        return;
+      }
 
       // Fetch user profile from Firestore to get the role
       const userProfile = await getUserProfile(firebaseUser.uid);
@@ -96,6 +136,9 @@ export default function LoginPage() {
             break;
           case 'auth/invalid-email':
             errorMessage = "The email address is not valid.";
+            break;
+          case 'auth/user-disabled':
+            errorMessage = "This account has been disabled.";
             break;
           default:
             errorMessage = `Login failed: ${error.message}`;
@@ -170,3 +213,4 @@ export default function LoginPage() {
     </div>
   );
 }
+

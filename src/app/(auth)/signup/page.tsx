@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -9,11 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { UserRole } from "@/lib/types";
 import { auth } from "@/lib/firebase";
-import { createUserWithEmailAndPassword } from "firebase/auth";
+import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
 import { createUserProfile } from "@/services/userService";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -62,23 +63,23 @@ export default function SignupPage() {
       
       await createUserProfile(firebaseUser.uid, values.email, values.fullName, values.role as UserRole);
       
+      // Send email verification
+      await sendEmailVerification(firebaseUser);
+
       if (typeof window !== 'undefined') {
         localStorage.setItem('eventConnectCurrentUserRole', values.role as UserRole);
       }
 
       toast({
           title: "Signup Successful!",
-          description: `Welcome, ${values.fullName}! Your account as a ${values.role} has been created.`,
+          description: `Welcome, ${values.fullName}! A verification email has been sent to ${values.email}. Please verify your email address to activate your account.`,
+          duration: 10000, // Give user more time to read
       });
 
-      // Redirect based on role
-      if (values.role === 'admin') {
-        router.push('/admin');
-      } else if (values.role === 'promoter') {
-        router.push('/promoter');
-      } else { 
-        router.push('/buyer');
-      }
+      // Do not redirect immediately after signup to allow user to see verification message
+      // Instead, perhaps redirect to a "please verify your email" page or login page after a delay
+      // For now, redirecting to login after a short delay or on user action
+      // router.push('/login'); // Consider changing this to a page that says "check your email"
 
     } catch (error: any) {
       console.error("Signup error:", error);
@@ -221,3 +222,4 @@ export default function SignupPage() {
     </div>
   );
 }
+
