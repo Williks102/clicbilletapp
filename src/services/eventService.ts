@@ -1,4 +1,3 @@
-
 import { db } from '@/lib/firebase';
 import type { Event, TicketType } from '@/lib/types';
 import { 
@@ -15,11 +14,12 @@ import {
   Timestamp,
   orderBy
 } from 'firebase/firestore';
+import { getUserProfile } from './userService'; // Import userService to get promoter name
 
 const EVENTS_COLLECTION = 'events';
 const TICKET_TYPES_COLLECTION = 'ticketTypes';
 
-// Helper to convert Firestore Timestamps to ISO strings and vice-versa
+// Helper to convert Firestore Timestamps to ISO strings to ISO strings and vice-versa
 const eventToClient = (eventData: any): Event => {
   return {
     ...eventData,
@@ -45,9 +45,21 @@ const eventToServer = (eventData: Partial<Event>): any => {
 // Event functions
 export async function addEvent(eventData: Omit<Event, 'id'>): Promise<Event> {
   try {
-    // promoterName should be part of eventData now
-    const eventRef = await addDoc(collection(db, EVENTS_COLLECTION), eventToServer(eventData));
-    return { id: eventRef.id, ...eventData } as Event; // Return the full event data
+    let dataToSave = { ...eventData };
+
+    // If promoterName is not explicitly provided, fetch it
+    if (!dataToSave.promoterName && dataToSave.promoterId) {
+      const promoterProfile = await getUserProfile(dataToSave.promoterId);
+      if (promoterProfile) {
+        dataToSave.promoterName = promoterProfile.name;
+      } else {
+        console.warn(`Promoter profile not found for ID: ${dataToSave.promoterId}. Event will be saved without promoter name.`);
+        dataToSave.promoterName = 'Unknown Promoter'; // Fallback or handle as error
+      }
+    }
+    
+    const eventRef = await addDoc(collection(db, EVENTS_COLLECTION), eventToServer(dataToSave));
+    return { id: eventRef.id, ...dataToSave } as Event; // Return the full event data
   } catch (error) {
     console.error("Error adding event: ", error);
     throw error;

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { UserRole } from "@/lib/types";
 import { auth } from "@/lib/firebase";
@@ -62,7 +62,9 @@ export default function SignupPage() {
       
       await createUserProfile(firebaseUser.uid, values.email, values.fullName, values.role as UserRole);
       
-      localStorage.setItem('eventConnectCurrentUserRole', values.role as UserRole);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('eventConnectCurrentUserRole', values.role as UserRole);
+      }
 
       toast({
           title: "Signup Successful!",

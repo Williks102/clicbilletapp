@@ -1,4 +1,3 @@
-
 "use client"; 
 
 import * as React from "react";
@@ -20,7 +19,7 @@ import { useState, useEffect } from 'react';
 import { getIconComponentByName } from "@/lib/iconMap"; 
 import type { EventCategory, Event as EventType } from '@/lib/types'; 
 import { getAllEvents, getTicketTypesForEvent } from '@/services/eventService'; 
-import { getCategories } from '@/services/categoryService'; // Added import
+import { getCategories } from '@/services/categoryService';
 
 const ClicBillet = ({ size = "default" }: { size?: "default" | "large" | "small"}) => {
   const isSmall = size === "small";
@@ -308,13 +307,10 @@ export default function HomePage() {
         </div>
         <div className="text-center pt-8 border-t border-border">
           <p className="text-sm text-muted-foreground inline-flex items-center gap-1">
-            &copy; {isClient ? new Date().getFullYear() : '...'} <ClicBillet size="small" />. Tous droits réservés.
+             &copy; {isClient ? new Date().getFullYear() : '...'} <ClicBillet size="small" />. Tous droits réservés.
           </p>
         </div>
       </footer>
     </div>
   );
 }
-
-
-    

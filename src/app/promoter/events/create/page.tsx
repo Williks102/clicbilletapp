@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from 'react';
@@ -6,17 +5,20 @@ import { useRouter } from "next/navigation";
 import Link from 'next/link';
 import { EventForm, type EventFormValues } from "@/components/promoter/EventForm";
 import { useToast } from "@/hooks/use-toast";
-import type { Event, TicketType } from '@/lib/types';
+import type { Event, TicketType, EventCategory } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { addEvent, addTicketTypesForEvent } from '@/services/eventService'; 
+import { getCategories } from '@/services/categoryService';
 
 export default function CreateEventPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { currentUser, loading: authLoading } = useAuth();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [defaultCategory, setDefaultCategory] = React.useState("");
+  const [isLoadingDefaults, setIsLoadingDefaults] = React.useState(true);
 
   React.useEffect(() => {
     if (!authLoading && (!currentUser || currentUser.role !== 'promoter')) {
@@ -26,6 +28,25 @@ export default function CreateEventPage() {
         variant: "destructive",
       });
       router.push('/login');
+      setIsLoadingDefaults(false); // Stop loading if redirecting
+    } else if (!authLoading && currentUser && currentUser.role === 'promoter') {
+      const fetchDefaultCategory = async () => {
+        try {
+          const categories = await getCategories();
+          if (categories.length > 0) {
+            setDefaultCategory(categories[0].name);
+          }
+        } catch (error) {
+          console.error("Failed to fetch default category", error);
+          // Keep defaultCategory as "" if fetching fails
+        } finally {
+          setIsLoadingDefaults(false);
+        }
+      };
+      fetchDefaultCategory();
+    } else if (authLoading) {
+      // Still loading auth, keep isLoadingDefaults true
+      setIsLoadingDefaults(true);
     }
   }, [authLoading, currentUser, router, toast]);
 
@@ -56,7 +77,10 @@ export default function CreateEventPage() {
         slug: values.slug,
       };
 
-      const createdEvent = await addEvent(newEventData, currentUser.name || 'Unknown Promoter'); 
+      const createdEvent = await addEvent(newEventData); 
+      // Pass promoterName to addEvent from currentUser.name
+      // const createdEvent = await addEvent(newEventData, currentUser.name || 'Unknown Promoter');
+
 
       if (values.ticketTypes && values.ticketTypes.length > 0) {
         const ticketTypesToAdd: Omit<TicketType, 'id' | 'eventId' | 'sold'>[] = values.ticketTypes.map(tt => ({
@@ -96,7 +120,7 @@ export default function CreateEventPage() {
     date: new Date(), 
     location: "",
     description: "",
-    category: "", 
+    category: defaultCategory, 
     imageUrl: "",
     isPublished: false,
     slug: "",
@@ -105,7 +129,7 @@ export default function CreateEventPage() {
     ],
   };
 
-  if (authLoading) {
+  if (authLoading || isLoadingDefaults) {
     return (
       <div className="flex items-center justify-center min-h-[calc(100vh-8rem)]">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -129,7 +153,7 @@ export default function CreateEventPage() {
       </Button>
       <EventForm 
         onSubmit={handleSubmit} 
-        defaultValues={defaultNewEventValues} 
+        defaultValues={{...defaultNewEventValues, category: defaultCategory || ""}} 
         isEditing={false}
         isLoading={isSubmitting}
       />

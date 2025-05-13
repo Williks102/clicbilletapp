@@ -1,4 +1,3 @@
-
 import type { User, Event, TicketType, Order, EventCategory, NavItem } from './types';
 import { Users as UsersIcon, ShoppingBag, Settings, BarChart3, CalendarDays, PlusCircle, ScanLine, Search, Ticket as TicketIcon, History, LayoutDashboard, UserCircle, LogOut, Shapes, Edit3, UserCog } from 'lucide-react'; 
 

@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from 'react';
@@ -25,13 +24,13 @@ import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { getCategories } from '@/services/categoryService'; // Import category service
-import type { EventCategory } from '@/lib/types'; // Import EventCategory type
+import { getCategories } from '@/services/categoryService'; 
+import type { EventCategory } from '@/lib/types'; 
 import { cn } from "@/lib/utils";
 import type { Event, TicketType } from '@/lib/types';
 import Image from 'next/image';
 import { getIconComponentByName } from '@/lib/iconMap';
-// import { ticketTypeFormSchema as individualTicketTypeSchema } from '@/components/promoter/TicketTypeForm'; // Not needed directly here anymore
+
 
 const ticketTypeSchema = z.object({
   id: z.string().optional(),
@@ -65,7 +64,7 @@ export const eventFormSchema = z.object({
   isPublished: z.boolean().default(false),
   slug: z.string().min(3, { message: "Slug must be at least 3 characters." })
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: "Slug must be lowercase alphanumeric with hyphens, e.g., 'my-event-slug'." }),
-  ticketTypes: z.array(ticketTypeSchema).min(0, { message: "Please add at least one ticket type." }).optional().default([]),
+  ticketTypes: z.array(ticketTypeSchema).min(1, { message: "Please add at least one ticket type." }).optional().default([]),
 });
 
 export type EventFormValues = z.infer<typeof eventFormSchema>;
@@ -99,7 +98,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
         price: tt.price || 0,
         quantity: tt.quantity || 100,
         sold: tt.sold || 0,
-      })) || [],
+      })) || [{ name: "Standard", price: 10, quantity: 100, sold: 0 }], // Ensure at least one ticket type by default
     },
   });
 
@@ -121,6 +120,9 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
         if (!defaultValues?.category && fetchedCategories.length > 0) {
            // Set default category if not editing and categories are available
           if (!isEditing) form.setValue("category", fetchedCategories[0].name);
+        } else if (defaultValues?.category && !fetchedCategories.find(cat => cat.name === defaultValues.category) && fetchedCategories.length > 0){
+          // if editing and current category doesn't exist (e.g. deleted), set to first available
+          form.setValue("category", fetchedCategories[0].name);
         }
       } catch (err) {
         console.error("Failed to load categories for form", err);
@@ -154,11 +156,15 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
       if (!file.type.startsWith("image/")) {
         form.setError("imageUrl", { type: "manual", message: "Please select an image file (PNG, JPG, GIF, WebP)." });
         setUploadedFileName(null);
+        setImagePreview(null);
+        form.setValue("imageUrl", "", { shouldValidate: true });
         return;
       }
       if (file.size > 5 * 1024 * 1024) { // 5MB limit
         form.setError("imageUrl", { type: "manual", message: "Image size should be less than 5MB." });
         setUploadedFileName(null);
+        setImagePreview(null);
+        form.setValue("imageUrl", "", { shouldValidate: true });
         return;
       }
 
@@ -173,8 +179,14 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
       reader.onerror = () => {
         form.setError("imageUrl", { type: "manual", message: "Failed to read file." });
         setUploadedFileName(null);
+        setImagePreview(null);
+         form.setValue("imageUrl", "", { shouldValidate: true });
       }
       reader.readAsDataURL(file);
+    } else {
+      form.setValue("imageUrl", defaultValues?.imageUrl || "", { shouldValidate: true }); // Reset if no file selected (or keep existing URL)
+      setImagePreview(defaultValues?.imageUrl || null);
+      setUploadedFileName(null);
     }
   };
 
@@ -346,7 +358,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
             <FormField
               control={form.control}
               name="imageUrl"
-              render={({ field }) => (
+              render={({ field }) => ( // field.value will be the data URI or external URL
                 <FormItem>
                   <FormLabel>Event Image</FormLabel>
                   <FormDescription>
@@ -360,9 +372,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                       id="imageFile"
                       type="file"
                       accept="image/png, image/jpeg, image/gif, image/webp"
-                      onChange={(e) => {
-                        handleFileChange(e);
-                      }}
+                      onChange={handleFileChange} // Use the refined handler
                       className="block w-full text-sm text-muted-foreground
                         file:mr-4 file:py-2 file:px-4
                         file:rounded-full file:border-0
@@ -459,8 +469,11 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                   </div>
                 </div>
               ))}
-              {form.formState.errors.ticketTypes && (
-                  <FormMessage>{form.formState.errors.ticketTypes.message || form.formState.errors.ticketTypes.root?.message}</FormMessage>
+              {form.formState.errors.ticketTypes && !form.formState.errors.ticketTypes.root && fields.length === 0 && (
+                  <FormMessage>Please add at least one ticket type.</FormMessage>
+              )}
+               {form.formState.errors.ticketTypes?.root && (
+                  <FormMessage>{form.formState.errors.ticketTypes.root.message}</FormMessage>
               )}
             </div>
 

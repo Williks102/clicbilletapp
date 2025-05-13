@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Button } from "@/components/ui/button";
@@ -8,7 +7,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { auth } from "@/lib/firebase"; 
 import { signInWithEmailAndPassword } from "firebase/auth";
@@ -57,7 +56,10 @@ export default function LoginPage() {
       }
 
       const userRole: UserRole = userProfile.role;
-      localStorage.setItem('eventConnectCurrentUserRole', userRole);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('eventConnectCurrentUserRole', userRole);
+      }
+      
 
       toast({
           title: "Login Successful!",
