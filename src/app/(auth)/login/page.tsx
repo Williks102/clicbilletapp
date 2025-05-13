@@ -1,18 +1,18 @@
+
 "use client";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-// import { auth } from "@/lib/firebase"; 
-// import { signInWithEmailAndPassword } from "firebase/auth";
-// import { getUserProfile } from "@/services/userService"; 
+import { auth } from "@/lib/firebase"; 
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { getUserProfile } from "@/services/userService"; 
 import type { UserRole } from "@/lib/types";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,13 +24,6 @@ const loginFormSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginFormSchema>;
-
-// Mock admin user for testing when auth is disabled
-const MOCK_LOGIN_USER = {
-  name: 'Mock Admin User',
-  email: 'admin@example.com',
-  role: 'admin' as UserRole,
-};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -48,18 +41,27 @@ export default function LoginPage() {
   const handleLogin = async (values: LoginFormValues) => {
     setIsLoading(true);
 
-    // Simulate a delay for API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    // Bypass Firebase auth and simulate successful login with mock admin user
-    // This is for testing purposes when real authentication is temporarily disabled.
     try {
-      const userRole: UserRole = MOCK_LOGIN_USER.role;
+      // Sign in with Firebase Auth
+      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+      const firebaseUser = userCredential.user;
+
+      // Fetch user profile from Firestore to get the role
+      const userProfile = await getUserProfile(firebaseUser.uid);
+
+      if (!userProfile) {
+        toast({ title: "Login Failed", description: "User profile not found.", variant: "destructive" });
+        await auth.signOut(); // Sign out if profile doesn't exist
+        setIsLoading(false);
+        return;
+      }
+
+      const userRole: UserRole = userProfile.role;
       localStorage.setItem('eventConnectCurrentUserRole', userRole);
 
       toast({
-          title: "Login Successful (Mocked)!",
-          description: `Welcome back, ${MOCK_LOGIN_USER.name}! Logged in as ${userRole}.`,
+          title: "Login Successful!",
+          description: `Welcome back, ${userProfile.name}! Logged in as ${userRole}.`,
       });
       
       if (typeof window !== 'undefined') {
@@ -80,9 +82,25 @@ export default function LoginPage() {
         router.push('/buyer');
       }
 
-    } catch (error: any) { // Should not be reached with mocked login unless localStorage fails
-      console.error("Mock Login error:", error);
-      toast({ title: "Login Failed", description: "An unexpected error occurred during mock login.", variant: "destructive" });
+    } catch (error: any) {
+      console.error("Login error:", error);
+      let errorMessage = "An unexpected error occurred during login.";
+      if (error.code) {
+        switch (error.code) {
+          case 'auth/user-not-found':
+          case 'auth/wrong-password':
+          case 'auth/invalid-credential':
+            errorMessage = "Invalid email or password. Please try again.";
+            break;
+          case 'auth/invalid-email':
+            errorMessage = "The email address is not valid.";
+            break;
+          default:
+            errorMessage = `Login failed: ${error.message}`;
+            break;
+        }
+      }
+      toast({ title: "Login Failed", description: errorMessage, variant: "destructive" });
     } finally {
       setIsLoading(false);
     }

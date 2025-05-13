@@ -1,6 +1,7 @@
+
 "use client";
 
-import React from "react"; // Explicitly import React
+import React from "react"; 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Ticket as AppIcon, LogOut, UserCircle, Bell, Search as SearchIcon, Settings as SettingsIcon, Loader2 } from "lucide-react";
@@ -33,7 +34,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { USER_MENU_CONFIG, ADMIN_DASHBOARD_CONFIG, PROMOTER_DASHBOARD_CONFIG, BUYER_DASHBOARD_CONFIG } from "@/lib/mockData"; 
 import { useAuth } from "@/hooks/useAuth";
-import { auth } from "@/lib/firebase"; // Keep for logout if needed, though logout will also be non-functional
+import { auth } from "@/lib/firebase"; 
 import { useToast } from "@/hooks/use-toast"; 
 
 interface DashboardShellProps {
@@ -48,28 +49,31 @@ export function DashboardShell({ children, pageTitle, dashboardType }: Dashboard
   const { currentUser, loading: authLoading, error: authError } = useAuth();
   const { toast } = useToast(); 
 
-  // Authentication and role-based redirection logic is commented out
-  /*
   React.useEffect(() => {
     if (!authLoading && !currentUser) {
+      // If not loading and no user, redirect to login
+      // Save current path to redirect back after login if it's not a dashboard page already
+      // This check prevents redirect loops if /login is part of the dashboard layout for some reason
       if (!pathname.startsWith('/admin') && !pathname.startsWith('/promoter') && !pathname.startsWith('/buyer')) {
         localStorage.setItem('redirectAfterLogin', pathname);
       }
       router.push('/login');
     } else if (!authLoading && currentUser && currentUser.role !== dashboardType) {
+      // If user is loaded but their role doesn't match the expected dashboard type
       toast({
         title: "Accès Refusé",
         description: `Vous n'avez pas la permission d'accéder au tableau de bord ${dashboardType}. Vous allez être redirigé.`,
         variant: "destructive",
       });
+      // Redirect to their correct dashboard based on their role
       if (currentUser.role === 'admin') router.push('/admin');
       else if (currentUser.role === 'promoter') router.push('/promoter');
-      else router.push('/buyer');
+      else router.push('/buyer'); // Default to buyer dashboard if role is 'buyer' or unknown
     }
   }, [authLoading, currentUser, dashboardType, router, toast, pathname]);
-  */
+  
 
-  if (authLoading) { // This will be false due to useAuth changes, but kept for structure
+  if (authLoading) { 
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -78,16 +82,15 @@ export function DashboardShell({ children, pageTitle, dashboardType }: Dashboard
     );
   }
 
-  // If auth is disabled, we assume currentUser is the mock admin
   if (authError || !currentUser) { 
-    // This block might still be reached if useAuth hook is not providing the mock user correctly.
-    // For disabled auth, currentUser should always be the mock user.
+    // This handles cases where auth fails or user is somehow still null after loading
+    // (e.g. profile fetch failed but onAuthStateChanged still provided a Firebase user)
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4 text-center">
         <AppIcon className="h-16 w-16 text-destructive mb-4" />
         <h1 className="text-2xl font-bold text-destructive mb-2">Erreur ou Accès Non Autorisé</h1>
         <p className="text-muted-foreground mb-6">
-          {authError ? authError.message : "Un problème est survenu. L'authentification est actuellement désactivée à des fins de test."}
+          {authError ? authError.message : "Un problème est survenu lors de la vérification de votre session."}
         </p>
         <Button onClick={() => router.push('/')}>Retour à l'accueil</Button>
       </div>
@@ -95,9 +98,6 @@ export function DashboardShell({ children, pageTitle, dashboardType }: Dashboard
   }
   
   let navItems: NavItem[];
-  // With disabled auth, currentUser.role will be the mock user's role (e.g., 'admin')
-  // The dashboardType prop will determine which nav items are displayed.
-  // This allows testing different dashboards by changing the dashboardType prop passed to DashboardShell.
   switch (dashboardType) { 
     case 'admin':
       navItems = ADMIN_DASHBOARD_CONFIG.sidebarNav;
@@ -109,20 +109,25 @@ export function DashboardShell({ children, pageTitle, dashboardType }: Dashboard
       navItems = BUYER_DASHBOARD_CONFIG.sidebarNav;
       break;
     default:
-      // Fallback to admin dashboard if dashboardType is unexpected or if currentUser.role is used and is admin
-      navItems = ADMIN_DASHBOARD_CONFIG.sidebarNav; 
+      navItems = BUYER_DASHBOARD_CONFIG.sidebarNav; // Fallback to buyer
       toast({
         title: "Configuration du tableau de bord",
-        description: `Affichage du tableau de bord ${dashboardType || 'admin'}.`,
+        description: `Affichage du tableau de bord acheteur par défaut. Type demandé: ${dashboardType}.`,
         variant: "default",
       });
       break;
   }
 
   const handleLogout = async () => {
-    // Logout functionality is effectively disabled when auth is bypassed
-    toast({ title: "Déconnexion (simulée)", description: "L'authentification est temporairement désactivée." });
-    // router.push('/login'); // No real logout, just redirect
+    try {
+      await auth.signOut();
+      localStorage.removeItem('eventConnectCurrentUserRole'); // Clear role from localStorage
+      toast({ title: "Déconnexion Réussie", description: "Vous avez été déconnecté." });
+      router.push('/login'); 
+    } catch (error) {
+      console.error("Logout error:", error);
+      toast({ title: "Erreur de Déconnexion", description: "Impossible de se déconnecter. Veuillez réessayer.", variant: "destructive"});
+    }
   };
 
   const dynamicUserMenuConfig: NavItem[] = USER_MENU_CONFIG.map(item => {
@@ -130,10 +135,13 @@ export function DashboardShell({ children, pageTitle, dashboardType }: Dashboard
       return { ...item, action: handleLogout, href: '#', icon: item.icon || LogOut };
     }
     if (item.title === 'Profile') {
-      return { ...item, href: `/${currentUser.role}`, icon: item.icon || UserCircle }; 
+      // Ensure currentUser.role is valid before constructing href
+      const userRolePath = currentUser.role && ['admin', 'promoter', 'buyer'].includes(currentUser.role) ? currentUser.role : 'buyer';
+      return { ...item, href: `/${userRolePath}`, icon: item.icon || UserCircle }; 
     }
     if (item.title === 'Settings') {
-      return { ...item, href: `/${currentUser.role}/settings`, icon: item.icon || SettingsIcon };
+       const userRolePath = currentUser.role && ['admin', 'promoter', 'buyer'].includes(currentUser.role) ? currentUser.role : 'buyer';
+      return { ...item, href: `/${userRolePath}/settings`, icon: item.icon || SettingsIcon };
     }
     return item;
   }).filter(item => !(item.title === 'Logout' && item.href === '/login')); 
