@@ -12,7 +12,7 @@ import { Calendar, MapPin, FileText, ShoppingBag, Ticket, Loader2 } from 'lucide
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
-import { getOrdersByBuyerId } from '@/services/orderService'; // Assuming this service exists/will be created
+import { getOrdersByBuyerId } from '@/services/orderService'; 
 import { getEventById, getTicketTypesForEvent } from '@/services/eventService';
 
 export default function BuyerOrdersPage() {
@@ -26,7 +26,6 @@ export default function BuyerOrdersPage() {
     if (authLoading) return;
 
     if (!currentUser) {
-      // Optionally, redirect to login or show a message
       setIsLoadingPage(false);
       return;
     }
@@ -57,7 +56,6 @@ export default function BuyerOrdersPage() {
 
       } catch (error) {
         console.error("Error fetching buyer orders and details:", error);
-        // Handle error (e.g., show toast)
       } finally {
         setIsLoadingPage(false);
       }
@@ -142,7 +140,7 @@ export default function BuyerOrdersPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-muted-foreground">
                     <div className="flex items-center">
                         <Calendar className="h-4 w-4 mr-2 text-primary" />
-                        Event Date: {new Date(event.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                        Event Date: {new Date(event.date).toLocaleDateString('fr-FR', { month: 'long', day: 'numeric', year: 'numeric' })}
                     </div>
                     <div className="flex items-center">
                         <MapPin className="h-4 w-4 mr-2 text-primary" />
@@ -150,7 +148,7 @@ export default function BuyerOrdersPage() {
                     </div>
                      <div className="flex items-center">
                         <Calendar className="h-4 w-4 mr-2 text-primary" />
-                        Order Date: {new Date(order.orderDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                        Order Date: {new Date(order.orderDate).toLocaleDateString('fr-FR', { month: 'long', day: 'numeric', year: 'numeric' })}
                     </div>
                   </div>
                 </CardHeader>
@@ -167,16 +165,16 @@ export default function BuyerOrdersPage() {
                                 <div key={item.ticketTypeId} className="flex justify-between items-center p-2 bg-secondary/20 rounded-md">
                                     <div>
                                         <p className="font-medium text-foreground">{ticketType?.name || 'Unknown Ticket'}</p>
-                                        <p className="text-xs text-muted-foreground">Quantity: {item.quantity} @ ${item.unitPrice.toFixed(2)}</p>
+                                        <p className="text-xs text-muted-foreground">Quantity: {item.quantity} @ {item.unitPrice.toLocaleString('fr-FR')} FCFA</p>
                                     </div>
-                                    <p className="font-semibold text-primary">${(item.quantity * item.unitPrice).toFixed(2)}</p>
+                                    <p className="font-semibold text-primary">{(item.quantity * item.unitPrice).toLocaleString('fr-FR')} FCFA</p>
                                 </div>
                             );
                         })}
                         <Separator/>
                         <div className="flex justify-between items-center font-bold text-lg">
                             <span className="text-foreground">Total Amount:</span>
-                            <span className="text-primary">${order.totalAmount.toFixed(2)}</span>
+                            <span className="text-primary">{order.totalAmount.toLocaleString('fr-FR')} FCFA</span>
                         </div>
                     </div>
                   </div>
@@ -185,7 +183,6 @@ export default function BuyerOrdersPage() {
                    <Button variant="outline" size="sm" asChild>
                         <Link href={`/events/${event.slug || event.id}`}>View Event</Link>
                    </Button>
-                   {/* Future: <Button size="sm"><Ticket className="mr-2 h-4 w-4"/>View Tickets</Button> */}
                 </CardFooter>
               </Card>
             );

@@ -19,7 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Progress } from '@/components/ui/progress';
-import type { Event as EventType, TicketType } from '@/lib/types'; // Renamed Event to EventType to avoid conflict
+import type { Event as EventType, TicketType } from '@/lib/types'; 
 import { getEventBySlugOrId, getTicketTypesForEvent } from '@/services/eventService';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -136,7 +136,7 @@ export default function PromoterEventDetailsPage() {
             <h3 className="text-xl font-semibold text-foreground">Event Details</h3>
             <div className="flex items-center text-muted-foreground">
               <Calendar className="h-5 w-5 mr-3 text-primary" />
-              <span>{new Date(event.date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} at {new Date(event.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+              <span>{new Date(event.date).toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} at {new Date(event.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
             </div>
             <div className="flex items-center text-muted-foreground">
               <MapPin className="h-5 w-5 mr-3 text-primary" />
@@ -162,7 +162,7 @@ export default function PromoterEventDetailsPage() {
              <Card className="bg-secondary/50">
                 <CardHeader>
                     <CardDescription className="flex items-center"><DollarSign className="h-4 w-4 mr-2 text-primary" />Total Revenue</CardDescription>
-                    <CardTitle className="text-2xl">${totalRevenue.toLocaleString()}</CardTitle>
+                    <CardTitle className="text-2xl">{totalRevenue.toLocaleString('fr-FR')} FCFA</CardTitle>
                 </CardHeader>
             </Card>
             <Button className="w-full" variant="outline" asChild>
@@ -202,7 +202,7 @@ export default function PromoterEventDetailsPage() {
                   return (
                     <TableRow key={tt.id}>
                       <TableCell className="font-medium">{tt.name}</TableCell>
-                      <TableCell className="text-right">${tt.price.toFixed(2)}</TableCell>
+                      <TableCell className="text-right">{tt.price.toLocaleString('fr-FR')} FCFA</TableCell>
                       <TableCell className="text-right">
                         {tt.sold} / {tt.quantity}
                         {tt.sold === tt.quantity && tt.quantity > 0 && <Badge variant="destructive" className="ml-2 text-xs">Sold Out</Badge>}
@@ -210,7 +210,7 @@ export default function PromoterEventDetailsPage() {
                        <TableCell className="text-right w-32">
                          <Progress value={progress} className="h-2"/>
                        </TableCell>
-                      <TableCell className="text-right">${(tt.sold * tt.price).toLocaleString()}</TableCell>
+                      <TableCell className="text-right">{(tt.sold * tt.price).toLocaleString('fr-FR')} FCFA</TableCell>
                     </TableRow>
                   );
                 })}

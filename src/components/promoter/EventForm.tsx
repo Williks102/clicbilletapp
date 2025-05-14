@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from 'react';
@@ -88,7 +89,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
       date: defaultValues?.date ? new Date(defaultValues.date) : new Date(),
       location: defaultValues?.location || "",
       description: defaultValues?.description || "",
-      category: defaultValues?.category || "", // This will be the category name
+      category: defaultValues?.category || "", 
       imageUrl: defaultValues?.imageUrl || "",
       isPublished: defaultValues?.isPublished || false,
       slug: defaultValues?.slug || "",
@@ -98,7 +99,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
         price: tt.price || 0,
         quantity: tt.quantity || 100,
         sold: tt.sold || 0,
-      })) || [{ name: "Standard", price: 10, quantity: 100, sold: 0 }], // Ensure at least one ticket type by default
+      })) || [{ name: "Standard", price: 5000, quantity: 100, sold: 0 }], 
     },
   });
 
@@ -118,10 +119,8 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
         const fetchedCategories = await getCategories();
         setCategories(fetchedCategories);
         if (!defaultValues?.category && fetchedCategories.length > 0) {
-           // Set default category if not editing and categories are available
           if (!isEditing) form.setValue("category", fetchedCategories[0].name);
         } else if (defaultValues?.category && !fetchedCategories.find(cat => cat.name === defaultValues.category) && fetchedCategories.length > 0){
-          // if editing and current category doesn't exist (e.g. deleted), set to first available
           form.setValue("category", fetchedCategories[0].name);
         }
       } catch (err) {
@@ -160,7 +159,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
         form.setValue("imageUrl", "", { shouldValidate: true });
         return;
       }
-      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+      if (file.size > 5 * 1024 * 1024) { 
         form.setError("imageUrl", { type: "manual", message: "Image size should be less than 5MB." });
         setUploadedFileName(null);
         setImagePreview(null);
@@ -184,7 +183,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
       }
       reader.readAsDataURL(file);
     } else {
-      form.setValue("imageUrl", defaultValues?.imageUrl || "", { shouldValidate: true }); // Reset if no file selected (or keep existing URL)
+      form.setValue("imageUrl", defaultValues?.imageUrl || "", { shouldValidate: true }); 
       setImagePreview(defaultValues?.imageUrl || null);
       setUploadedFileName(null);
     }
@@ -358,7 +357,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
             <FormField
               control={form.control}
               name="imageUrl"
-              render={({ field }) => ( // field.value will be the data URI or external URL
+              render={({ field }) => ( 
                 <FormItem>
                   <FormLabel>Event Image</FormLabel>
                   <FormDescription>
@@ -372,7 +371,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                       id="imageFile"
                       type="file"
                       accept="image/png, image/jpeg, image/gif, image/webp"
-                      onChange={handleFileChange} // Use the refined handler
+                      onChange={handleFileChange} 
                       className="block w-full text-sm text-muted-foreground
                         file:mr-4 file:py-2 file:px-4
                         file:rounded-full file:border-0
@@ -447,7 +446,7 @@ export function EventForm({ onSubmit, defaultValues, isEditing = false, isLoadin
                         <FormItem>
                           <FormLabel className="flex items-center"><DollarSign className="mr-2 h-4 w-4 text-muted-foreground"/>Price</FormLabel>
                           <FormControl>
-                            <Input type="number" step="0.01" placeholder="e.g., 25.00" {...field} />
+                            <Input type="number" step="0.01" placeholder="ex: 10000" {...field} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>

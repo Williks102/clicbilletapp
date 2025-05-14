@@ -7,20 +7,18 @@ import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { OrderItem, TicketType as TicketTypeType } from '@/lib/types'; // Renamed TicketType to avoid conflict
+import type { OrderItem, TicketType as TicketTypeType } from '@/lib/types'; 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-// Label removed as FormLabel is used
 import { Separator } from '@/components/ui/separator';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Calendar, CreditCard, DollarSign, Loader2, Lock, Mail, MapPin, ShoppingCart, User, CheckCircle2, Ticket as TicketIcon } from 'lucide-react';
-// cn import is not used in this file
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/ui/breadcrumbs';
 import { useAuth } from '@/hooks/useAuth';
-import { addOrder, updateTicketSoldCount } from '@/services/orderService'; // Assuming this service exists
-import { getTicketTypesForEvent } from '@/services/eventService'; // To verify ticket availability
+import { addOrder, updateTicketSoldCount } from '@/services/orderService'; 
+import { getTicketTypesForEvent } from '@/services/eventService'; 
 
 
 interface CheckoutItem {
@@ -127,7 +125,6 @@ export default function CheckoutPage() {
     setIsProcessing(true);
     
     try {
-      // Verify ticket availability before proceeding (important step)
       const eventTicketTypes = await getTicketTypesForEvent(checkoutData.eventId);
       for (const item of checkoutData.items) {
         const ticketType = eventTicketTypes.find(tt => tt.id === item.ticketTypeId);
@@ -139,13 +136,11 @@ export default function CheckoutPage() {
             duration: 7000,
           });
           setIsProcessing(false);
-          // Optionally redirect back to event page or refresh cart
-          // router.push(`/events/${checkoutData.eventId}`);
           return;
         }
       }
 
-      await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate payment processing
+      await new Promise(resolve => setTimeout(resolve, 1500)); 
 
       const orderItems: OrderItem[] = checkoutData.items.map(item => ({
         ticketTypeId: item.ticketTypeId,
@@ -164,7 +159,6 @@ export default function CheckoutPage() {
 
       const createdOrder = await addOrder(newOrderData); 
 
-      // Update sold counts for each ticket type
       for (const item of orderItems) {
         await updateTicketSoldCount(checkoutData.eventId, item.ticketTypeId, item.quantity);
       }
@@ -294,7 +288,7 @@ export default function CheckoutPage() {
                     {isProcessing || authLoading ? (
                       <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Processing...</>
                     ) : (
-                      <><DollarSign className="mr-2 h-5 w-5"/> Confirm & Pay ${checkoutData.totalAmount.toFixed(2)}</>
+                      <><DollarSign className="mr-2 h-5 w-5"/> Confirmer & Payer {checkoutData.totalAmount.toLocaleString('fr-FR')} FCFA</>
                     )}
                   </Button>
                 </form>
@@ -311,7 +305,7 @@ export default function CheckoutPage() {
                 <Image src={checkoutData.eventImageUrl || "https://picsum.photos/seed/eventplaceholder/300/200"} alt={checkoutData.eventName} layout="fill" objectFit="cover" data-ai-hint="event poster small" />
               </div>
               <h3 className="text-xl font-semibold">{checkoutData.eventName}</h3>
-              <p className="text-sm text-muted-foreground flex items-center"><Calendar className="mr-2 h-4 w-4"/>{new Date(checkoutData.eventDate).toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</p>
+              <p className="text-sm text-muted-foreground flex items-center"><Calendar className="mr-2 h-4 w-4"/>{new Date(checkoutData.eventDate).toLocaleDateString('fr-FR', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</p>
               <p className="text-sm text-muted-foreground flex items-center"><MapPin className="mr-2 h-4 w-4"/>{checkoutData.eventLocation}</p>
               <Separator />
               <ul className="space-y-2">
@@ -319,16 +313,16 @@ export default function CheckoutPage() {
                   <li key={item.ticketTypeId} className="flex justify-between items-center text-sm">
                     <div>
                       <p className="font-medium text-foreground">{item.ticketTypeName} (x{item.quantity})</p>
-                      <p className="text-xs text-muted-foreground">@ ${item.unitPrice.toFixed(2)} each</p>
+                      <p className="text-xs text-muted-foreground">@ {item.unitPrice.toLocaleString('fr-FR')} FCFA chacun</p>
                     </div>
-                    <p className="text-foreground font-medium">${(item.quantity * item.unitPrice).toFixed(2)}</p>
+                    <p className="text-foreground font-medium">{(item.quantity * item.unitPrice).toLocaleString('fr-FR')} FCFA</p>
                   </li>
                 ))}
               </ul>
               <Separator />
               <div className="flex justify-between items-center text-lg font-bold text-primary">
                 <span>Total</span>
-                <span>${checkoutData.totalAmount.toFixed(2)}</span>
+                <span>{checkoutData.totalAmount.toLocaleString('fr-FR')} FCFA</span>
               </div>
             </CardContent>
             <CardFooter>

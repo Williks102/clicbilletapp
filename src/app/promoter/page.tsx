@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
-import type { Event as EventType, TicketType } from '@/lib/types'; // Renamed Event to EventType
+import type { Event as EventType, TicketType } from '@/lib/types'; 
 import { getEventsByPromoter, getTicketTypesForEvent } from '@/services/eventService';
 
 export default function PromoterOverviewPage() {
@@ -25,35 +25,40 @@ export default function PromoterOverviewPage() {
 
 
   React.useEffect(() => {
-    if (!authLoading && (!currentUser || currentUser.role !== 'promoter')) {
+    if (authLoading) return; // Wait for auth check
+
+    if (!currentUser || currentUser.role !== 'promoter') {
       toast({
         title: "Access Denied",
         description: "You need to be logged in as a promoter to view this page.",
         variant: "destructive"
       });
       router.push('/login');
-    } else if (!authLoading && currentUser && currentUser.role === 'promoter') {
-      const fetchPromoterData = async () => {
-        setIsLoadingStats(true);
-        try {
-          const events = await getEventsByPromoter(currentUser.id);
-          setPromoterEvents(events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())); // Sort by date descending
-
-          let tickets: TicketType[] = [];
-          for (const event of events) {
-            const eventTickets = await getTicketTypesForEvent(event.id);
-            tickets = tickets.concat(eventTickets);
-          }
-          setAllTicketTypes(tickets);
-        } catch (error) {
-          console.error("Error fetching promoter data:", error);
-          toast({ title: "Error", description: "Could not load your dashboard data.", variant: "destructive" });
-        } finally {
-          setIsLoadingStats(false);
-        }
-      };
-      fetchPromoterData();
+      setIsLoadingStats(false); // Stop loading if redirecting
+      return; // Important to stop further execution
     }
+    // If user is a promoter, proceed to fetch data
+    const fetchPromoterData = async () => {
+      setIsLoadingStats(true);
+      try {
+        const events = await getEventsByPromoter(currentUser.id);
+        setPromoterEvents(events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
+
+        let tickets: TicketType[] = [];
+        for (const event of events) {
+          const eventTickets = await getTicketTypesForEvent(event.id);
+          tickets = tickets.concat(eventTickets);
+        }
+        setAllTicketTypes(tickets);
+      } catch (error) {
+        console.error("Error fetching promoter data:", error);
+        toast({ title: "Error", description: "Could not load your dashboard data.", variant: "destructive" });
+      } finally {
+        setIsLoadingStats(false);
+      }
+    };
+    fetchPromoterData();
+    
   }, [authLoading, currentUser, router, toast]);
 
   const upcomingEventsCount = React.useMemo(() => {
@@ -110,7 +115,7 @@ export default function PromoterOverviewPage() {
             <BarChart3 className="h-5 w-5 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">${totalRevenueByPromoter.toLocaleString()}</div>
+            <div className="text-3xl font-bold">{totalRevenueByPromoter.toLocaleString('fr-FR')} FCFA</div>
             <p className="text-xs text-muted-foreground">From your ticket sales</p>
           </CardContent>
         </Card>
@@ -144,7 +149,7 @@ export default function PromoterOverviewPage() {
                     <Image src={event.imageUrl} alt={event.name} width={80} height={60} className="rounded-md object-cover aspect-[4/3]" data-ai-hint="event thumbnail" />
                     <div className="flex-1">
                       <h3 className="font-semibold text-foreground">{event.name}</h3>
-                      <p className="text-sm text-muted-foreground">{new Date(event.date).toLocaleDateString()} - {event.location}</p>
+                      <p className="text-sm text-muted-foreground">{new Date(event.date).toLocaleDateString('fr-FR')} - {event.location}</p>
                       <Badge variant={event.isPublished ? "default" : "secondary"} className={event.isPublished ? "bg-accent text-accent-foreground" : "bg-secondary text-secondary-foreground"}>
                         {event.isPublished ? 'Published' : 'Draft'}
                       </Badge>

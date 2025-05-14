@@ -123,10 +123,9 @@ export default function EventDetailPage() {
       toast({
           title: "Login Required",
           description: "Please log in or create an account to purchase tickets.",
-          action: <Button onClick={() => router.push('/login')}>Login</Button>,
           variant: "default",
+          action: (<Button onClick={() => router.push('/login')} size="sm">Se Connecter</Button>),
       });
-      // router.push('/login'); // Removed direct redirect, user clicks button in toast
       return;
     }
 
@@ -218,7 +217,7 @@ export default function EventDetailPage() {
                   <h1 className="text-3xl md:text-4xl font-bold text-primary-foreground mb-2 drop-shadow-md">{eventData.name}</h1>
                   <div className="flex items-center text-sm text-primary-foreground/90 drop-shadow-sm">
                     <Calendar className="h-5 w-5 mr-2" />
-                    <span>{new Date(eventData.date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} at {new Date(eventData.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span>{new Date(eventData.date).toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} at {new Date(eventData.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
                   </div>
                   <div className="flex items-center text-sm text-primary-foreground/90 drop-shadow-sm">
                     <MapPin className="h-5 w-5 mr-2" />
@@ -261,7 +260,7 @@ export default function EventDetailPage() {
                         <div>
                           <h4 className="font-semibold text-lg text-foreground">{tt.name}</h4>
                           <p className="text-primary font-medium text-md">
-                            ${tt.price.toFixed(2)}
+                            {tt.price.toLocaleString('fr-FR')} FCFA
                             <span className="text-xs text-muted-foreground"> / ticket</span>
                           </p>
                         </div>
@@ -305,7 +304,7 @@ export default function EventDetailPage() {
                   <CardFooter className="flex-col items-stretch p-6 space-y-4">
                     <div className="flex justify-between items-center text-lg font-semibold">
                       <span className="text-foreground">Total:</span>
-                      <span className="text-primary">${totalAmount.toFixed(2)}</span>
+                      <span className="text-primary">{totalAmount.toLocaleString('fr-FR')} FCFA</span>
                     </div>
                     <Button 
                         size="lg" 

@@ -25,7 +25,7 @@ export default function ManageTicketTypesPage() {
 
   const [event, setEvent] = React.useState<Event | null | undefined>(undefined);
   const [ticketTypes, setTicketTypes] = React.useState<TicketType[]>([]);
-  const [isLoadingPage, setIsLoadingPage] = React.useState(true); // Combined loading state
+  const [isLoadingPage, setIsLoadingPage] = React.useState(true); 
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   
   const [editingTicketType, setEditingTicketType] = React.useState<TicketType | null>(null);
@@ -33,7 +33,7 @@ export default function ManageTicketTypesPage() {
   const slug = typeof params.slug === 'string' ? params.slug : undefined;
 
   React.useEffect(() => {
-    if (authLoading) return; // Wait for auth state to resolve
+    if (authLoading) return; 
 
     if (!currentUser || currentUser.role !== 'promoter') {
       toast({ title: "Access Denied", description: "You must be a promoter to manage tickets.", variant: "destructive" });
@@ -114,7 +114,6 @@ export default function ManageTicketTypesPage() {
         name: values.name,
         price: values.price,
         quantity: values.quantity,
-        // 'sold' is not updatable from here
       };
       await updateTicketType(event.id, editingTicketType.id, ticketTypeUpdateData);
       setTicketTypes(prev => prev.map(tt => tt.id === editingTicketType.id ? { ...editingTicketType, ...ticketTypeUpdateData } : tt).sort((a,b) => a.price - b.price));
@@ -133,7 +132,7 @@ export default function ManageTicketTypesPage() {
   
   const handleDeleteTicketType = async (ticketTypeId: string) => {
     if (!event) return;
-    setIsSubmitting(true); // Disable buttons during delete
+    setIsSubmitting(true); 
     try {
       await deleteTicketTypeFromEvent(event.id, ticketTypeId);
       setTicketTypes(prev => prev.filter(tt => tt.id !== ticketTypeId));
@@ -225,7 +224,7 @@ export default function ManageTicketTypesPage() {
                             return (
                             <TableRow key={tt.id}>
                                 <TableCell className="font-medium">{tt.name}</TableCell>
-                                <TableCell className="text-right">${tt.price.toFixed(2)}</TableCell>
+                                <TableCell className="text-right">{tt.price.toLocaleString('fr-FR')} FCFA</TableCell>
                                 <TableCell className="text-right">
                                     {tt.sold} / {tt.quantity}
                                     {tt.sold === tt.quantity && tt.quantity > 0 && <Badge variant="destructive" className="ml-2">Sold Out</Badge>}

@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from 'react';
@@ -20,11 +21,11 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
 export const ticketTypeFormSchema = z.object({
-  id: z.string().optional(), // For existing ticket types during edit
+  id: z.string().optional(), 
   name: z.string().min(2, { message: "Ticket type name must be at least 2 characters." }).max(50, { message: "Ticket type name must be 50 characters or less." }),
   price: z.coerce.number().min(0, { message: "Price must be a positive number or zero." }).multipleOf(0.01, {message: "Price must have at most 2 decimal places."}),
   quantity: z.coerce.number().int({ message: "Quantity must be a whole number." }).min(1, { message: "Quantity must be at least 1." }),
-  sold: z.coerce.number().optional().default(0), // For tracking, mainly relevant if editing existing
+  sold: z.coerce.number().optional().default(0), 
 });
 
 export type TicketTypeFormValues = z.infer<typeof ticketTypeFormSchema>;
@@ -104,9 +105,9 @@ export function TicketTypeForm({
                 name="price"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="flex items-center"><DollarSign className="mr-2 h-4 w-4 text-muted-foreground"/>Price ($)</FormLabel>
+                    <FormLabel className="flex items-center"><DollarSign className="mr-2 h-4 w-4 text-muted-foreground"/>Prix (FCFA)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="e.g., 25.00" {...field} />
+                      <Input type="number" step="0.01" placeholder="ex: 10000" {...field} />
                     </FormControl>
                      <FormDescription>Price per ticket.</FormDescription>
                     <FormMessage />

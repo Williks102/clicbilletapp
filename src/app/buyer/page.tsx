@@ -12,7 +12,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { getCategories } from '@/services/categoryService'; 
 import type { EventCategory, Event as EventType } from '@/lib/types'; 
-import { getAllEvents, getTicketTypesForEvent } from '@/services/eventService'; // Import event service
+import { getAllEvents, getTicketTypesForEvent } from '@/services/eventService'; 
 
 
 export default function DiscoverEventsPage() {
@@ -23,10 +23,9 @@ export default function DiscoverEventsPage() {
   const [categoryError, setCategoryError] = React.useState<string | null>(null);
   const [eventError, setEventError] = React.useState<string | null>(null);
   
-  // State for search and filter
   const [searchTerm, setSearchTerm] = React.useState('');
   const [selectedCategory, setSelectedCategory] = React.useState('all');
-  const [eventPrices, setEventPrices] = React.useState<Record<string, string | number>>({});
+  const [eventPrices, setEventPrices] = React.useState<Record<string, string | number | null>>({});
 
 
   React.useEffect(() => {
@@ -50,8 +49,7 @@ export default function DiscoverEventsPage() {
         const publishedEvents = fetchedEvents.filter(event => event.isPublished);
         setAllEvents(publishedEvents);
 
-        // Fetch minimum prices for events
-        const prices: Record<string, string | number> = {};
+        const prices: Record<string, string | number | null> = {};
         for (const event of publishedEvents) {
           try {
             const ticketTypes = await getTicketTypesForEvent(event.id);
@@ -59,7 +57,7 @@ export default function DiscoverEventsPage() {
             if (validTicketTypes.length > 0) {
               prices[event.id] = Math.min(...validTicketTypes.map(tt => tt.price));
             } else {
-              prices[event.id] = 'N/A'; // Or some other placeholder
+              prices[event.id] = null; 
             }
           } catch (priceError) {
             console.error(`Failed to fetch ticket types for event ${event.id}`, priceError);
@@ -133,7 +131,6 @@ export default function DiscoverEventsPage() {
             )}
           </div>
           <div>
-            {/* Search button functionality can be enhanced or removed if live filtering is preferred */}
             <Button className="w-full h-10" disabled> 
               <SearchIcon className="mr-2 h-4 w-4" /> Search
             </Button>
@@ -175,7 +172,7 @@ export default function DiscoverEventsPage() {
                 <CardTitle className="text-xl mb-1">{event.name}</CardTitle>
                 <div className="flex items-center text-sm text-muted-foreground mb-1">
                   <Calendar className="h-4 w-4 mr-2" />
-                  {new Date(event.date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                  {new Date(event.date).toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                 </div>
                 <div className="flex items-center text-sm text-muted-foreground">
                   <MapPin className="h-4 w-4 mr-2" />
@@ -187,8 +184,8 @@ export default function DiscoverEventsPage() {
                 <div className="flex justify-between items-center w-full">
                   <p className="text-lg font-semibold text-primary">
                      {typeof eventPrices[event.id] === 'number' 
-                        ? `From $${eventPrices[event.id]?.toFixed(2)}` 
-                        : eventPrices[event.id] || 'Price N/A'}
+                        ? `À partir de ${eventPrices[event.id]?.toLocaleString('fr-FR')} FCFA` 
+                        : (eventPrices[event.id] === 'Error' ? 'Erreur prix' : (eventPrices[event.id] === null || eventPrices[event.id] === undefined ? 'Prix non disponible' : eventPrices[event.id]))}
                   </p>
                   <Button asChild size="sm">
                     <Link href={`/events/${event.slug || event.id}`}>
@@ -201,7 +198,7 @@ export default function DiscoverEventsPage() {
           ))}
         </div>
       ) : (
-        !isLoadingEvents && !eventError && ( // Only show "No Events Found" if not loading and no error
+        !isLoadingEvents && !eventError && ( 
             <Card>
                 <CardContent className="py-12 text-center">
                     <Tag className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
