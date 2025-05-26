@@ -4,18 +4,17 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-// Label can be removed if FormLabel is used everywhere
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import React, { useState } from "react"; // Added React import
 import { useToast } from "@/hooks/use-toast";
 import type { UserRole } from "@/lib/types";
-import { auth } from "@/lib/firebase";
-import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
-import { createUserProfile } from "@/services/userService";
+// import { auth } from "@/lib/firebase"; // No longer directly using client-side auth creation here
+// import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth"; // No longer directly using
+// import { createUserProfile } from "@/services/userService"; // Backend will handle profile creation
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -28,7 +27,7 @@ const signupFormSchema = z.object({
   role: z.enum(['buyer', 'promoter', 'admin'], { required_error: "Please select a role." }),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match.",
-  path: ["confirmPassword"], // Path of error
+  path: ["confirmPassword"],
 });
 
 type SignupFormValues = z.infer<typeof signupFormSchema>;
@@ -51,60 +50,49 @@ export default function SignupPage() {
 
   const handleSignup = async (values: SignupFormValues) => {
     setIsLoading(true);
-
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
-      const firebaseUser = userCredential.user;
+      const response = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: values.email,
+          password: values.password,
+          fullName: values.fullName,
+          role: values.role,
+        }),
+      });
 
-      // Ensure firebaseUser and uid are available before proceeding
-      if (!firebaseUser || !firebaseUser.uid) {
-        throw new Error("User creation failed, no user ID returned.");
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || `Signup failed with status: ${response.status}`);
       }
       
-      await createUserProfile(firebaseUser.uid, values.email, values.fullName, values.role as UserRole);
-      
-      // Send email verification
-      await sendEmailVerification(firebaseUser);
-
+      // If using client-side role storage for immediate UI updates (optional, backend is source of truth)
       if (typeof window !== 'undefined') {
         localStorage.setItem('eventConnectCurrentUserRole', values.role as UserRole);
       }
 
       toast({
           title: "Signup Successful!",
-          description: `Welcome, ${values.fullName}! A verification email has been sent to ${values.email}. Please verify your email address to activate your account.`,
-          duration: 10000, // Give user more time to read
+          description: data.message || `Welcome, ${values.fullName}! A verification email has been sent to ${values.email}. Please verify your email address to activate your account.`,
+          duration: 10000,
       });
-
-      // Do not redirect immediately after signup to allow user to see verification message
-      // Instead, perhaps redirect to a "please verify your email" page or login page after a delay
-      // For now, redirecting to login after a short delay or on user action
-      // router.push('/login'); // Consider changing this to a page that says "check your email"
+      
+      // Optionally redirect to login or a "please verify email" page
+      // router.push('/login'); 
 
     } catch (error: any) {
       console.error("Signup error:", error);
-      let errorMessage = "An unexpected error occurred during signup. Please check the console for more details.";
-      
-      if (error.code) { // Check if it's a Firebase Auth error with a code
-        switch (error.code) {
-          case 'auth/email-already-in-use':
-            errorMessage = "This email address is already in use. Please login or use a different email.";
-            break;
-          case 'auth/weak-password':
-            errorMessage = "The password is too weak. Please choose a stronger password (at least 6 characters).";
-            break;
-          case 'auth/invalid-email':
-            errorMessage = "The email address is not valid. Please enter a correct email format.";
-            break;
-          // Add other specific Firebase Auth error codes as needed
-          default:
-            errorMessage = `An authentication error occurred: ${error.message}`;
-            break;
-        }
-      } else if (error.message) {
-        // This could be an error from createUserProfile (e.g., Firestore permission denied)
-        // or the custom error thrown above if firebaseUser.uid was missing.
-        errorMessage = `Signup process failed: ${error.message}. This could be due to an issue saving your profile. Please check Firestore permissions or try again.`;
+      let errorMessage = "An unexpected error occurred during signup.";
+      if (error.message) {
+          errorMessage = error.message;
+      }
+      // More specific error handling based on common API responses
+      if (errorMessage.includes("Email already in use")) {
+        errorMessage = "This email address is already in use. Please login or use a different email.";
+      } else if (errorMessage.includes("Password must be at least 6 characters long")) {
+        errorMessage = "The password is too weak. Please choose a stronger password (at least 6 characters).";
       }
       
       toast({ title: "Signup Failed", description: errorMessage, variant: "destructive" });
@@ -197,7 +185,8 @@ export default function SignupPage() {
                       <SelectContent>
                         <SelectItem value="buyer">Ticket Buyer</SelectItem>
                         <SelectItem value="promoter">Event Promoter</SelectItem>
-                        <SelectItem value="admin">Administrator</SelectItem> 
+                        {/* Admin role typically shouldn't be selectable by users during public signup */}
+                        {/* <SelectItem value="admin">Administrator</SelectItem> */}
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -222,4 +211,3 @@ export default function SignupPage() {
     </div>
   );
 }
-

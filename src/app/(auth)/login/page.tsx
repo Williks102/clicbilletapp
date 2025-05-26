@@ -8,11 +8,11 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import React, { useState } from "react"; // Added React import
 import { useToast } from "@/hooks/use-toast";
 import { auth } from "@/lib/firebase"; 
-import { signInWithEmailAndPassword, sendEmailVerification } from "firebase/auth"; // Added sendEmailVerification
-import { getUserProfile } from "@/services/userService"; 
+import { signInWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
+// import { getUserProfile } from "@/services/userService"; // Backend API will fetch profile
 import type { UserRole } from "@/lib/types";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -64,7 +64,7 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      // Sign in with Firebase Auth
+      // Step 1: Sign in with Firebase Client SDK
       const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
       const firebaseUser = userCredential.user;
 
@@ -80,27 +80,46 @@ export default function LoginPage() {
             </Button>
           ),
         });
-        await auth.signOut(); // Sign out user as email is not verified
+        await auth.signOut(); 
         setIsLoading(false);
         return;
       }
 
-      // Fetch user profile from Firestore to get the role
-      const userProfile = await getUserProfile(firebaseUser.uid);
+      // Step 2: Get ID token
+      const idToken = await firebaseUser.getIdToken();
+
+      // Step 3: Call backend API to verify token and get user profile
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${idToken}` // Or send token in body
+        },
+        body: JSON.stringify({ idToken }), // Send token in body as well, common pattern
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        // If API call fails, sign out the user from client-side Firebase session too
+        await auth.signOut();
+        throw new Error(data.error || `Login API failed: ${response.status}`);
+      }
+      
+      const userProfile = data.user;
 
       if (!userProfile) {
-        toast({ title: "Login Failed", description: "User profile not found.", variant: "destructive" });
-        await auth.signOut(); // Sign out if profile doesn't exist
+        toast({ title: "Login Failed", description: "User profile not found after verification.", variant: "destructive" });
+        await auth.signOut(); 
         setIsLoading(false);
         return;
       }
-
+      
       const userRole: UserRole = userProfile.role;
       if (typeof window !== 'undefined') {
         localStorage.setItem('eventConnectCurrentUserRole', userRole);
       }
       
-
       toast({
           title: "Login Successful!",
           description: `Welcome back, ${userProfile.name}! Logged in as ${userRole}.`,
@@ -127,7 +146,7 @@ export default function LoginPage() {
     } catch (error: any) {
       console.error("Login error:", error);
       let errorMessage = "An unexpected error occurred during login.";
-      if (error.code) {
+      if (error.code) { // Firebase client SDK errors
         switch (error.code) {
           case 'auth/user-not-found':
           case 'auth/wrong-password':
@@ -144,6 +163,8 @@ export default function LoginPage() {
             errorMessage = `Login failed: ${error.message}`;
             break;
         }
+      } else if (error.message) { // Errors from fetch or API
+         errorMessage = error.message;
       }
       toast({ title: "Login Failed", description: errorMessage, variant: "destructive" });
     } finally {
@@ -213,4 +234,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
