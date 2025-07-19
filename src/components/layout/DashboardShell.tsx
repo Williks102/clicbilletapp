@@ -42,22 +42,13 @@ interface DashboardShellProps {
   dashboardType: UserRole; 
 }
 
-const MOCK_USER: User = {
-  id: 'mock-user-id',
-  name: 'Dev User',
-  email: 'dev@example.com',
-  role: 'admin', // Default to admin to access everything
-  avatarUrl: 'https://picsum.photos/seed/dev/100/100',
-};
-const AUTH_DISABLED = true; // Set to true to disable auth checks
+const AUTH_DISABLED = false; // Set to true to disable auth checks
 
 export function DashboardShell({ children, pageTitle, dashboardType }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentUser: realCurrentUser, loading: authLoading, error: authError } = useAuth();
+  const { currentUser, loading: authLoading, error: authError } = useAuth();
   const { toast } = useToast(); 
-
-  const currentUser = AUTH_DISABLED ? MOCK_USER : realCurrentUser;
 
   React.useEffect(() => {
     if (AUTH_DISABLED) return; // Skip auth checks if disabled

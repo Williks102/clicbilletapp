@@ -16,7 +16,7 @@ const eventUpdateSchema = z.object({
   slug: z.string().min(3).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
 }).strict();
 
-const AUTH_DISABLED = true; // Set to true to disable auth checks
+const AUTH_DISABLED = false; // Set to true to disable auth checks
 
 async function verifyAdmin(request: NextRequest) {
     if (AUTH_DISABLED) return; // Skip verification if auth is disabled

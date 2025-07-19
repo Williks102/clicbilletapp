@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { adminAuth } from '@/lib/firebase-admin';
 import { getAllEvents } from '@/services/eventService';
 
-const AUTH_DISABLED = true; // Set to true to disable auth checks
+const AUTH_DISABLED = false; // Set to true to disable auth checks
 
 /**
  * API route for admins to get all events.
