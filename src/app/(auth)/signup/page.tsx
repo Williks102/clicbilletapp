@@ -186,7 +186,7 @@ export default function SignupPage() {
                         <SelectItem value="buyer">Ticket Buyer</SelectItem>
                         <SelectItem value="promoter">Event Promoter</SelectItem>
                         {/* Admin role typically shouldn't be selectable by users during public signup */}
-                        {/* <SelectItem value="admin">Administrator</SelectItem> */}
+                        <SelectItem value="admin">Administrator</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
