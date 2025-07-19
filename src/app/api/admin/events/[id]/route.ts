@@ -5,7 +5,6 @@ import { adminAuth } from '@/lib/firebase-admin';
 import { updateEvent, deleteEvent, getEventById } from '@/services/eventService';
 import { z } from 'zod';
 
-// Zod schema for validating event updates from an admin
 const eventUpdateSchema = z.object({
   name: z.string().min(3).optional(),
   date: z.string().datetime().optional(),
@@ -17,8 +16,11 @@ const eventUpdateSchema = z.object({
   slug: z.string().min(3).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
 }).strict();
 
+const AUTH_DISABLED = true; // Set to true to disable auth checks
 
 async function verifyAdmin(request: NextRequest) {
+    if (AUTH_DISABLED) return; // Skip verification if auth is disabled
+
     const authorization = request.headers.get('Authorization');
     if (!authorization?.startsWith('Bearer ')) {
         throw new Error('Unauthorized');

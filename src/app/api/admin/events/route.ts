@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { adminAuth } from '@/lib/firebase-admin';
 import { getAllEvents } from '@/services/eventService';
 
+const AUTH_DISABLED = true; // Set to true to disable auth checks
+
 /**
  * API route for admins to get all events.
  * @param request NextRequest object.
@@ -11,15 +13,17 @@ import { getAllEvents } from '@/services/eventService';
  */
 export async function GET(request: NextRequest) {
   try {
-    const authorization = request.headers.get('Authorization');
-    if (!authorization?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    const idToken = authorization.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(idToken);
+    if (!AUTH_DISABLED) {
+      const authorization = request.headers.get('Authorization');
+      if (!authorization?.startsWith('Bearer ')) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      const idToken = authorization.split('Bearer ')[1];
+      const decodedToken = await adminAuth.verifyIdToken(idToken);
 
-    if (decodedToken.role !== 'admin') {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      if (decodedToken.role !== 'admin') {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     const events = await getAllEvents();

@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Ticket as AppIcon, LogOut, UserCircle, Bell, Search as SearchIcon, Settings as SettingsIcon, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import type { NavItem, UserRole } from "@/lib/types"; 
+import type { NavItem, User, UserRole } from "@/lib/types"; 
 import {
   SidebarProvider,
   Sidebar,
@@ -42,37 +42,45 @@ interface DashboardShellProps {
   dashboardType: UserRole; 
 }
 
+const MOCK_USER: User = {
+  id: 'mock-user-id',
+  name: 'Dev User',
+  email: 'dev@example.com',
+  role: 'admin', // Default to admin to access everything
+  avatarUrl: 'https://picsum.photos/seed/dev/100/100',
+};
+const AUTH_DISABLED = true; // Set to true to disable auth checks
+
 export function DashboardShell({ children, pageTitle, dashboardType }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, loading: authLoading, error: authError } = useAuth();
+  const { currentUser: realCurrentUser, loading: authLoading, error: authError } = useAuth();
   const { toast } = useToast(); 
 
+  const currentUser = AUTH_DISABLED ? MOCK_USER : realCurrentUser;
+
   React.useEffect(() => {
+    if (AUTH_DISABLED) return; // Skip auth checks if disabled
+
     if (!authLoading && !currentUser) {
-      // If not loading and no user, redirect to login
-      // Save current path to redirect back after login if it's not a dashboard page already
-      // This check prevents redirect loops if /login is part of the dashboard layout for some reason
       if (!pathname.startsWith('/admin') && !pathname.startsWith('/promoter') && !pathname.startsWith('/buyer')) {
         localStorage.setItem('redirectAfterLogin', pathname);
       }
       router.push('/login');
     } else if (!authLoading && currentUser && currentUser.role !== dashboardType) {
-      // If user is loaded but their role doesn't match the expected dashboard type
       toast({
         title: "Accès Refusé",
         description: `Vous n'avez pas la permission d'accéder au tableau de bord ${dashboardType}. Vous allez être redirigé.`,
         variant: "destructive",
       });
-      // Redirect to their correct dashboard based on their role
       if (currentUser.role === 'admin') router.push('/admin');
       else if (currentUser.role === 'promoter') router.push('/promoter');
-      else router.push('/buyer'); // Default to buyer dashboard if role is 'buyer' or unknown
+      else router.push('/buyer');
     }
   }, [authLoading, currentUser, dashboardType, router, toast, pathname]);
   
 
-  if (authLoading) { 
+  if (!AUTH_DISABLED && authLoading) { 
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -81,9 +89,7 @@ export function DashboardShell({ children, pageTitle, dashboardType }: Dashboard
     );
   }
 
-  if (authError || !currentUser) { 
-    // This handles cases where auth fails or user is somehow still null after loading
-    // (e.g. profile fetch failed but onAuthStateChanged still provided a Firebase user)
+  if (!AUTH_DISABLED && (authError || !currentUser)) { 
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4 text-center">
         <AppIcon className="h-16 w-16 text-destructive mb-4" />
@@ -108,7 +114,7 @@ export function DashboardShell({ children, pageTitle, dashboardType }: Dashboard
       navItems = BUYER_DASHBOARD_CONFIG.sidebarNav;
       break;
     default:
-      navItems = BUYER_DASHBOARD_CONFIG.sidebarNav; // Fallback to buyer
+      navItems = BUYER_DASHBOARD_CONFIG.sidebarNav;
       toast({
         title: "Configuration du tableau de bord",
         description: `Affichage du tableau de bord acheteur par défaut. Type demandé: ${dashboardType}.`,
@@ -120,7 +126,7 @@ export function DashboardShell({ children, pageTitle, dashboardType }: Dashboard
   const handleLogout = async () => {
     try {
       await auth.signOut();
-      localStorage.removeItem('eventConnectCurrentUserRole'); // Clear role from localStorage
+      localStorage.removeItem('eventConnectCurrentUserRole');
       toast({ title: "Déconnexion Réussie", description: "Vous avez été déconnecté." });
       router.push('/login'); 
     } catch (error) {
@@ -133,12 +139,11 @@ export function DashboardShell({ children, pageTitle, dashboardType }: Dashboard
     if (item.title === 'Logout') {
       return { ...item, action: handleLogout, href: '#', icon: item.icon || LogOut };
     }
-    if (item.title === 'Profile') {
-      // Ensure currentUser.role is valid before constructing href
+    if (item.title === 'Profile' && currentUser) {
       const userRolePath = currentUser.role && ['admin', 'promoter', 'buyer'].includes(currentUser.role) ? currentUser.role : 'buyer';
       return { ...item, href: `/${userRolePath}`, icon: item.icon || UserCircle }; 
     }
-    if (item.title === 'Settings') {
+    if (item.title === 'Settings' && currentUser) {
        const userRolePath = currentUser.role && ['admin', 'promoter', 'buyer'].includes(currentUser.role) ? currentUser.role : 'buyer';
       return { ...item, href: `/${userRolePath}/settings`, icon: item.icon || SettingsIcon };
     }
@@ -174,7 +179,7 @@ export function DashboardShell({ children, pageTitle, dashboardType }: Dashboard
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname === item.href || (item.href !== '/' && item.href !== `/${currentUser.role}` && pathname.startsWith(item.href))}
+                  isActive={pathname === item.href || (currentUser && item.href !== '/' && item.href !== `/${currentUser.role}` && pathname.startsWith(item.href))}
                   tooltip={item.title}
                   className="justify-start"
                 >
