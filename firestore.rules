@@ -1,53 +1,50 @@
-
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Allow public read access to categories, events, and ticket types
+
+    // Publicly readable collections
     match /categories/{categoryId} {
       allow read: if true;
-      // Write access should be restricted to admins
       allow write: if request.auth != null && request.auth.token.role == 'admin';
     }
 
     match /events/{eventId} {
       allow read: if true;
-      // Write access for promoters on their own events, and admins on any event
+      
+      // Allow create/update for promoters who own the event, and admins
       allow write: if request.auth != null && 
-                   (request.auth.token.role == 'admin' || request.auth.uid == resource.data.promoterId);
+                      (request.auth.uid == resource.data.promoterId || request.auth.token.role == 'admin');
     }
     
     match /events/{eventId}/ticketTypes/{ticketTypeId} {
-       allow read: if true;
-       // Write access for promoters on their own events, and admins on any event
-       allow write: if request.auth != null && 
-                    (request.auth.token.role == 'admin' || request.auth.uid == get(/databases/$(database)/documents/events/$(eventId)).data.promoterId);
+      allow read: if true;
+
+      // Allow write for the event promoter and admins
+      allow write: if request.auth != null && 
+                      (request.auth.uid == get(/databases/$(database)/documents/events/$(eventId)).data.promoterId || request.auth.token.role == 'admin');
     }
 
-    // Users can read/write their own profile
+    // Rules for user-specific data
     match /users/{userId} {
-      allow read, update: if request.auth != null && request.auth.uid == userId;
-      // Allow admins to read any user profile
-      allow read: if request.auth != null && request.auth.token.role == 'admin';
+      // Users can read their own profile, admins can read any profile
+      allow read: if request.auth != null && (request.auth.uid == userId || request.auth.token.role == 'admin');
+      
+      // Users can create and update their own profile
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Order management
     match /orders/{orderId} {
-        // Users can read their own orders. Promoters can read orders for their events. Admins can read any order.
+        // Users can read their own orders. Promoters can read orders for their events. Admins can read all.
         allow read: if request.auth != null && 
-                    (request.auth.uid == resource.data.buyerId || 
-                     request.auth.uid == get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.promoterId ||
-                     request.auth.token.role == 'admin');
+                       (request.auth.uid == resource.data.buyerId || 
+                        request.auth.uid == get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.promoterId ||
+                        request.auth.token.role == 'admin');
+
         // Only authenticated users can create orders for themselves
         allow create: if request.auth != null && request.auth.uid == request.resource.data.buyerId;
-        // Updates are generally not allowed, but could be defined for specific cases (e.g., admins cancelling)
-        allow update: if false; 
-    }
-    
-    // Default deny all other access
-    match /{document=**} {
-      allow read, write: if false;
+
+        // Generally, orders should not be updatable or deletable by clients.
+        allow update, delete: if false; 
     }
   }
 }
