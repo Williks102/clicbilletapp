@@ -1,3 +1,4 @@
+
 import { db } from '@/lib/firebase';
 import type { Event, TicketType } from '@/lib/types';
 import { 
@@ -14,7 +15,10 @@ import {
   Timestamp,
   orderBy
 } from 'firebase/firestore';
-import { getUserProfile } from './userService'; // Import userService to get promoter name
+import { getUserProfile } from './userService'; 
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
 
 const EVENTS_COLLECTION = 'events';
 const TICKET_TYPES_COLLECTION = 'ticketTypes';
@@ -44,53 +48,69 @@ const eventToServer = (eventData: Partial<Event>): any => {
 
 // Event functions
 export async function addEvent(eventData: Omit<Event, 'id'>): Promise<Event> {
+  const eventRef = collection(db, EVENTS_COLLECTION);
   try {
     let dataToSave = { ...eventData };
 
-    // If promoterName is not explicitly provided, fetch it
     if (!dataToSave.promoterName && dataToSave.promoterId) {
       const promoterProfile = await getUserProfile(dataToSave.promoterId);
       if (promoterProfile) {
         dataToSave.promoterName = promoterProfile.name;
       } else {
         console.warn(`Promoter profile not found for ID: ${dataToSave.promoterId}. Event will be saved without promoter name.`);
-        dataToSave.promoterName = 'Unknown Promoter'; // Fallback or handle as error
+        dataToSave.promoterName = 'Unknown Promoter'; 
       }
     }
     
-    const eventRef = await addDoc(collection(db, EVENTS_COLLECTION), eventToServer(dataToSave));
-    return { id: eventRef.id, ...dataToSave } as Event; // Return the full event data
-  } catch (error) {
+    const newDocRef = await addDoc(eventRef, eventToServer(dataToSave));
+    return { id: newDocRef.id, ...dataToSave } as Event; 
+  } catch (error: any) {
+    if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+            path: eventRef.path,
+            operation: 'create',
+            requestResourceData: eventData
+        }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error adding event: ", error);
     throw error;
   }
 }
 
 export async function getEventById(eventId: string): Promise<Event | null> {
+  const eventDocRef = doc(db, EVENTS_COLLECTION, eventId);
   try {
-    const eventDocRef = doc(db, EVENTS_COLLECTION, eventId);
     const eventDoc = await getDoc(eventDocRef);
     if (eventDoc.exists()) {
       return eventToClient({ id: eventDoc.id, ...eventDoc.data() });
     }
     return null;
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: eventDocRef.path, operation: 'get' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error fetching event by ID: ", error);
     throw error;
   }
 }
 
 export async function getEventBySlug(slug: string): Promise<Event | null> {
+  const eventsCollection = collection(db, EVENTS_COLLECTION);
+  const q = query(eventsCollection, where("slug", "==", slug));
   try {
-    const eventsCollection = collection(db, EVENTS_COLLECTION);
-    const q = query(eventsCollection, where("slug", "==", slug));
     const eventSnapshot = await getDocs(q);
     if (!eventSnapshot.empty) {
       const eventDoc = eventSnapshot.docs[0];
       return eventToClient({ id: eventDoc.id, ...eventDoc.data() });
     }
     return null;
-  } catch (error) {
+  } catch (error: any) {
+     if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: eventsCollection.path, operation: 'list' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error fetching event by slug: ", error);
     throw error;
   }
@@ -102,9 +122,7 @@ export async function getEventBySlugOrId(slugOrId: string): Promise<Event | null
     if (event) {
       return event;
     }
-    // If not found by slug, try by ID (assuming it might be an ID)
-    // Basic check to see if it might be a Firestore ID (alphanumeric, 20 chars)
-    // Firestore IDs are typically 20 characters long and alphanumeric.
+    // If not found by slug, try by ID 
     if (/^[a-zA-Z0-9]{20}$/.test(slugOrId)) {
         event = await getEventById(slugOrId);
         if (event) {
@@ -116,43 +134,54 @@ export async function getEventBySlugOrId(slugOrId: string): Promise<Event | null
 
 
 export async function getAllEvents(): Promise<Event[]> {
+  const eventsCollection = collection(db, EVENTS_COLLECTION);
+  const q = query(eventsCollection, orderBy("date", "desc"));
   try {
-    const eventsCollection = collection(db, EVENTS_COLLECTION);
-    const q = query(eventsCollection, orderBy("date", "desc")); // Order by date, newest first
     const eventSnapshot = await getDocs(q);
     return eventSnapshot.docs.map(doc => eventToClient({ id: doc.id, ...doc.data() }));
-  } catch (error) {
+  } catch (error: any) {
+     if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: eventsCollection.path, operation: 'list' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error fetching all events: ", error);
     throw error;
   }
 }
 
 export async function getEventsByPromoter(promoterId: string): Promise<Event[]> {
+  const eventsCollection = collection(db, EVENTS_COLLECTION);
+  const q = query(eventsCollection, where("promoterId", "==", promoterId), orderBy("date", "desc"));
   try {
-    const eventsCollection = collection(db, EVENTS_COLLECTION);
-    const q = query(eventsCollection, where("promoterId", "==", promoterId), orderBy("date", "desc"));
     const eventSnapshot = await getDocs(q);
     return eventSnapshot.docs.map(doc => eventToClient({ id: doc.id, ...doc.data() }));
-  } catch (error) {
+  } catch (error: any) {
+     if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: eventsCollection.path, operation: 'list' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error fetching events by promoter: ", error);
     throw error;
   }
 }
 
 export async function updateEvent(eventId: string, eventData: Partial<Event>): Promise<void> {
+  const eventDocRef = doc(db, EVENTS_COLLECTION, eventId);
   try {
-    const eventDocRef = doc(db, EVENTS_COLLECTION, eventId);
     await updateDoc(eventDocRef, eventToServer(eventData));
-  } catch (error) {
+  } catch (error: any) {
+     if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: eventDocRef.path, operation: 'update', requestResourceData: eventData }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error updating event: ", error);
     throw error;
   }
 }
 
 export async function deleteEvent(eventId: string): Promise<void> {
+  const eventDocRef = doc(db, EVENTS_COLLECTION, eventId);
   try {
-    const eventDocRef = doc(db, EVENTS_COLLECTION, eventId);
-    // Optionally, also delete associated ticket types in a batch
     const ticketTypes = await getTicketTypesForEvent(eventId);
     const batch = writeBatch(db);
     ticketTypes.forEach(tt => {
@@ -160,22 +189,31 @@ export async function deleteEvent(eventId: string): Promise<void> {
     });
     batch.delete(eventDocRef);
     await batch.commit();
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: eventDocRef.path, operation: 'delete' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error deleting event: ", error);
     throw error;
   }
 }
 
-// TicketType functions (as a subcollection of events)
+// TicketType functions 
 
 export async function addTicketTypeToEvent(eventId: string, ticketTypeData: Omit<TicketType, 'id' | 'eventId' | 'sold'>): Promise<TicketType> {
+  const ticketTypeCollectionRef = collection(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION);
   try {
-    const ticketTypeRef = await addDoc(collection(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION), {
+    const newTicketTypeRef = await addDoc(ticketTypeCollectionRef, {
         ...ticketTypeData,
-        sold: 0, // Ensure sold is initialized to 0
+        sold: 0, 
     });
-    return { id: ticketTypeRef.id, eventId, ...ticketTypeData, sold: 0 };
-  } catch (error) {
+    return { id: newTicketTypeRef.id, eventId, ...ticketTypeData, sold: 0 };
+  } catch (error: any) {
+    if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: ticketTypeCollectionRef.path, operation: 'create', requestResourceData: ticketTypeData }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error adding ticket type to event: ", error);
     throw error;
   }
@@ -205,35 +243,42 @@ export async function addTicketTypesForEvent(eventId: string, ticketTypesData: O
 
 
 export async function getTicketTypesForEvent(eventId: string): Promise<TicketType[]> {
+  const ticketTypesCollectionRef = collection(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION);
+  const q = query(ticketTypesCollectionRef, orderBy("price"));
   try {
-    const ticketTypesCollectionRef = collection(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION);
-    const q = query(ticketTypesCollectionRef, orderBy("price")); // Order by price by default
     const ticketTypesSnapshot = await getDocs(q);
     return ticketTypesSnapshot.docs.map(doc => ({
       id: doc.id,
       eventId,
       ...doc.data()
     } as TicketType));
-  } catch (error) {
+  } catch (error: any) {
+     if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: ticketTypesCollectionRef.path, operation: 'list' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error fetching ticket types for event: ", error);
     throw error;
   }
 }
 
 export async function updateTicketType(eventId: string, ticketTypeId: string, ticketTypeData: Partial<Omit<TicketType, 'id' | 'eventId'>>): Promise<void> {
+  const ticketTypeDocRef = doc(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION, ticketTypeId);
   try {
-    const ticketTypeDocRef = doc(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION, ticketTypeId);
     await updateDoc(ticketTypeDocRef, ticketTypeData);
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: ticketTypeDocRef.path, operation: 'update', requestResourceData: ticketTypeData }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error updating ticket type: ", error);
     throw error;
   }
 }
 
 export async function deleteTicketTypeFromEvent(eventId: string, ticketTypeId: string): Promise<void> {
+  const ticketTypeDocRef = doc(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION, ticketTypeId);
   try {
-    // First, check if the ticket type has any sales.
-    const ticketTypeDocRef = doc(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION, ticketTypeId);
     const ticketTypeSnap = await getDoc(ticketTypeDocRef);
 
     if (ticketTypeSnap.exists()) {
@@ -245,25 +290,34 @@ export async function deleteTicketTypeFromEvent(eventId: string, ticketTypeId: s
     } else {
       throw new Error("Ticket type not found for deletion.");
     }
-  } catch (error) {
+  } catch (error: any) {
+     if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: ticketTypeDocRef.path, operation: 'delete' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error deleting ticket type from event: ", error);
     throw error;
   }
 }
 
 export async function getEventsByCategory(categoryName: string): Promise<Event[]> {
-  try {
-    const eventsCollection = collection(db, EVENTS_COLLECTION);
-    const q = query(
+  const eventsCollection = collection(db, EVENTS_COLLECTION);
+  const q = query(
       eventsCollection, 
       where("category", "==", categoryName),
-      where("isPublished", "==", true), // Typically, only show published events
+      where("isPublished", "==", true), 
       orderBy("date", "desc")
     );
+  try {
     const eventSnapshot = await getDocs(q);
     return eventSnapshot.docs.map(doc => eventToClient({ id: doc.id, ...doc.data() }));
-  } catch (error) {
+  } catch (error: any) {
+     if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: eventsCollection.path, operation: 'list' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error(`Error fetching events for category ${categoryName}: `, error);
     throw error;
   }
 }
+

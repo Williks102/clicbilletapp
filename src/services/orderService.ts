@@ -14,12 +14,13 @@ import {
   Timestamp,
   orderBy
 } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const ORDERS_COLLECTION = 'orders';
-const EVENTS_COLLECTION = 'events'; // Needed for ticket type subcollection path
+const EVENTS_COLLECTION = 'events'; 
 const TICKET_TYPES_COLLECTION = 'ticketTypes';
 
-// Helper to convert Firestore Timestamps in orders if needed
 const orderToClient = (orderData: any): Order => {
   return {
     ...orderData,
@@ -39,42 +40,54 @@ const orderToServer = (orderData: Omit<Order, 'id'>): any => {
 
 
 export async function addOrder(orderData: Omit<Order, 'id'>): Promise<Order> {
+  const orderCollectionRef = collection(db, ORDERS_COLLECTION);
   try {
-    const orderRef = await addDoc(collection(db, ORDERS_COLLECTION), orderToServer(orderData));
+    const orderRef = await addDoc(orderCollectionRef, orderToServer(orderData));
     return { id: orderRef.id, ...orderData };
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: orderCollectionRef.path, operation: 'create', requestResourceData: orderData }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error adding order: ", error);
     throw error;
   }
 }
 
 export async function getOrderById(orderId: string): Promise<Order | null> {
+  const orderDocRef = doc(db, ORDERS_COLLECTION, orderId);
   try {
-    const orderDocRef = doc(db, ORDERS_COLLECTION, orderId);
     const orderDoc = await getDoc(orderDocRef);
     if (orderDoc.exists()) {
       return orderToClient({ id: orderDoc.id, ...orderDoc.data() });
     }
     return null;
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: orderDocRef.path, operation: 'get' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error fetching order by ID: ", error);
     throw error;
   }
 }
 
 export async function getOrdersByBuyerId(buyerId: string): Promise<Order[]> {
+  const ordersCollection = collection(db, ORDERS_COLLECTION);
+  const q = query(ordersCollection, where("buyerId", "==", buyerId), orderBy("orderDate", "desc"));
   try {
-    const ordersCollection = collection(db, ORDERS_COLLECTION);
-    const q = query(ordersCollection, where("buyerId", "==", buyerId), orderBy("orderDate", "desc"));
     const orderSnapshot = await getDocs(q);
     return orderSnapshot.docs.map(doc => orderToClient({ id: doc.id, ...doc.data() }));
-  } catch (error) {
+  } catch (error: any) {
+     if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: ordersCollection.path, operation: 'list' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error fetching orders by buyer ID: ", error);
     throw error;
   }
 }
 
-// Function to update sold count for a specific ticket type
 export async function updateTicketSoldCount(eventId: string, ticketTypeId: string, quantitySold: number): Promise<void> {
   const ticketTypeRef = doc(db, EVENTS_COLLECTION, eventId, TICKET_TYPES_COLLECTION, ticketTypeId);
 
@@ -101,24 +114,32 @@ export async function updateTicketSoldCount(eventId: string, ticketTypeId: strin
 }
 
 export async function getAllOrders(): Promise<Order[]> {
+  const ordersCollection = collection(db, ORDERS_COLlection);
+  const q = query(ordersCollection, orderBy("orderDate", "desc"));
   try {
-    const ordersCollection = collection(db, ORDERS_COLLECTION);
-    const q = query(ordersCollection, orderBy("orderDate", "desc"));
     const orderSnapshot = await getDocs(q);
     return orderSnapshot.docs.map(doc => orderToClient({ id: doc.id, ...doc.data() }));
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: ordersCollection.path, operation: 'list' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error("Error fetching all orders: ", error);
     throw error;
   }
 }
 
 export async function getOrdersByEventId(eventId: string): Promise<Order[]> {
+  const ordersCollection = collection(db, ORDERS_COLLECTION);
+  const q = query(ordersCollection, where("eventId", "==", eventId), orderBy("orderDate", "desc"));
   try {
-    const ordersCollection = collection(db, ORDERS_COLLECTION);
-    const q = query(ordersCollection, where("eventId", "==", eventId), orderBy("orderDate", "desc"));
     const orderSnapshot = await getDocs(q);
     return orderSnapshot.docs.map(doc => orderToClient({ id: doc.id, ...doc.data() }));
-  } catch (error) {
+  } catch (error: any) {
+     if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({ path: ordersCollection.path, operation: 'list' }, error);
+        errorEmitter.emit('permission-error', permissionError);
+    }
     console.error(`Error fetching orders for event ID ${eventId}: `, error);
     throw error;
   }
