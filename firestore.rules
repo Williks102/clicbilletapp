@@ -1,45 +1,50 @@
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
-    function isAuth() {
-      return request.auth != null;
+    // Les profils utilisateurs sont lisibles par tous (pour afficher le nom du promoteur),
+    // mais ne peuvent être modifiés que par l'utilisateur lui-même ou un admin.
+    match /users/{userId} {
+      allow read: if true;
+      allow write: if request.auth != null && (request.auth.uid == userId || request.auth.token.role == 'admin');
     }
 
-    function isRole(role) {
-      return isAuth() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
-    }
-
-    // PUBLIC: Allow anyone to read public-facing data
+    // Les catégories sont lisibles par tous, mais seuls les admins peuvent les créer/modifier/supprimer.
     match /categories/{categoryId} {
       allow read: if true;
-      allow write: if isRole('admin'); // Only admins can create/update/delete categories
+      allow write: if request.auth != null && request.auth.token.role == 'admin';
     }
 
+    // Les événements et leurs types de billets sont lisibles par tous.
     match /events/{eventId} {
       allow read: if true;
-      allow write: if isRole('promoter') || isRole('admin'); // Only promoters and admins can manage events
-    }
-    
-    match /events/{eventId}/ticketTypes/{ticketTypeId} {
-      allow read: if true;
-      allow write: if isRole('promoter') || isRole('admin'); // Only promoters and admins can manage ticket types
+
+      // La création est réservée aux promoteurs.
+      allow create: if request.auth != null && request.auth.token.role == 'promoter';
+
+      // La mise à jour/suppression est réservée au promoteur qui possède l'événement ou à un admin.
+      allow update, delete: if request.auth != null && (resource.data.promoterId == request.auth.uid || request.auth.token.role == 'admin');
+
+      // Les règles pour les types de billets (sous-collection) héritent des permissions de l'événement.
+      match /ticketTypes/{ticketTypeId} {
+        allow read: if true;
+        allow write: if request.auth != null && (get(/databases/$(database)/documents/events/$(eventId)).data.promoterId == request.auth.uid || request.auth.token.role == 'admin');
+      }
     }
 
-    // USER DATA: Users can only access their own data
-    match /users/{userId} {
-      allow read, update: if request.auth.uid == userId || isRole('admin');
-      allow create: if isAuth(); // Any authenticated user can create their own profile
-      allow delete: if isRole('admin'); // Only admins can delete users
-    }
-
-    // ORDERS: Users can create and read their own orders. Admins can read all.
+    // Les commandes ne peuvent être créées que par des utilisateurs connectés (acheteurs).
+    // Elles ne peuvent être lues que par l'acheteur qui les a passées, le promoteur de l'événement ou un admin.
     match /orders/{orderId} {
-        allow read: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' 
-                    || resource.data.buyerId == request.auth.uid;
-        allow create: if isAuth(); // Any authenticated user can create an order
-        allow update, delete: if isRole('admin'); // Only admins can modify or delete orders
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.buyerId;
+      allow read, update: if request.auth != null && (
+        resource.data.buyerId == request.auth.uid ||
+        get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.promoterId == request.auth.uid ||
+        request.auth.token.role == 'admin'
+      );
+      // La suppression des commandes est généralement déconseillée, mais si nécessaire, réservée aux admins.
+      allow delete: if request.auth != null && request.auth.token.role == 'admin';
     }
   }
 }
