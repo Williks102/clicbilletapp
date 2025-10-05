@@ -4,12 +4,12 @@ import { getFirestore, type Firestore } from 'firebase/firestore';
 import { getAuth, type Auth } from 'firebase/auth';
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDRuH0Yaj5hQHoeBYzJ2AqSLf0cZ351Z9g",
-  authDomain: "clicbillet.firebaseapp.com",
-  projectId: "clicbillet",
-  storageBucket: "clicbillet.firebasestorage.app",
-  messagingSenderId: "963065240188",
-  appId: "1:963065240188:web:3dd6030a6e58b76496c7f9"
+  apiKey: "AIzaSyDdE2T7y5_xWLPNg67JvL4jZk0cWtDMIy8",
+  authDomain: "clicbillet-ci.firebaseapp.com",
+  projectId: "clicbillet-ci",
+  storageBucket: "clicbillet-ci.firebasestorage.app",
+  messagingSenderId: "1061864975635",
+  appId: "1:1061864975635:web:1291e76f660f820ba7fee6"
 };
 
 // Initialize Firebase
