@@ -49,24 +49,9 @@ export default function HomePage() {
   const [eventError, setEventError] = React.useState<string | null>(null);
   const [eventPrices, setEventPrices] = React.useState<Record<string, string | number | null>>({});
 
-  const displayCategories = React.useMemo(() => {
-    const allCategory = { id: 'all', name: 'Tous', icon: Palette } as EventCategory & { icon: React.ElementType };
-    return [
-      allCategory,
-      ...categories.map(c => ({ 
-          ...c,
-          icon: getIconComponentByName(c.iconName) || Ticket 
-      }))
-    ];
-  }, [categories]);
-
-  const [visibleCarouselItems, setVisibleCarouselItems] = React.useState(3);
-  const [isClient, setIsClient] = React.useState(false);
-
   useEffect(() => {
-    setIsClient(true);
-    
-    const fetchInitialCategories = async () => {
+    const fetchInitialData = async () => {
+      // Fetch categories
       setIsLoadingCategories(true);
       setCategoryError(null);
       try {
@@ -78,10 +63,8 @@ export default function HomePage() {
       } finally {
         setIsLoadingCategories(false);
       }
-    };
-    fetchInitialCategories();
 
-    const fetchEventsAndPrices = async () => {
+      // Fetch events and prices
       setIsLoadingEvents(true);
       setEventError(null);
       try {
@@ -113,10 +96,27 @@ export default function HomePage() {
         setIsLoadingEvents(false);
       }
     };
-    fetchEventsAndPrices();
 
+    fetchInitialData();
+  }, []);
+
+  const displayCategories = React.useMemo(() => {
+    const allCategory = { id: 'all', name: 'Tous', icon: Palette } as EventCategory & { icon: React.ElementType };
+    return [
+      allCategory,
+      ...categories.map(c => ({ 
+          ...c,
+          icon: getIconComponentByName(c.iconName) || Ticket 
+      }))
+    ];
+  }, [categories]);
+
+  const [visibleCarouselItems, setVisibleCarouselItems] = React.useState(3);
+  const [isClient, setIsClient] = React.useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
   }, []); 
-
 
   React.useEffect(() => {
     if (!isClient) return;
