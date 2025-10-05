@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Ticket, Search, ArrowRight, Calendar, MapPin, Heart, Palette, Loader2, AlertTriangle } from "lucide-react"; 
+import { Ticket, Search, ArrowRight, Calendar, MapPin, Heart, Palette, Loader2, AlertTriangle, UserCircle } from "lucide-react"; 
 import Image from "next/image";
 import Link from "next/link";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"; 
@@ -140,17 +140,30 @@ export default function HomePage() {
           <ClicBillet />
         </Link>
         <div className="flex items-center gap-2">
-          <div className="relative">
+          {/* Desktop Search */}
+          <div className="hidden md:block relative">
             <Input
               type="search"
               placeholder="Rechercher..."
-              className="h-10 pl-5 pr-10 rounded-lg text-foreground placeholder-muted-foreground w-full sm:w-64"
+              className="h-10 pl-10 pr-4 rounded-lg text-foreground placeholder-muted-foreground w-64"
             />
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           </div>
-          <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-md">
+          
+          {/* Mobile Icons */}
+          <Button variant="ghost" size="icon" className="md:hidden">
+            <Search className="h-6 w-6"/>
+          </Button>
+          <Button variant="ghost" size="icon" className="md:hidden" asChild>
+            <Link href="/login">
+              <UserCircle className="h-6 w-6"/>
+            </Link>
+          </Button>
+
+          {/* Desktop Login Button */}
+          <Button asChild className="hidden md:flex bg-primary hover:bg-primary/90 text-primary-foreground rounded-md">
             <Link href="/login" className="flex items-center text-sm font-medium">
-              <ArrowRight className="mr-1.5 h-4 w-4 transform rotate-180" /> Connexion
+              Connexion
             </Link>
           </Button>
         </div>
@@ -184,10 +197,10 @@ export default function HomePage() {
       <section className="bg-gradient-to-br from-primary via-orange-500 to-red-600 text-white p-6 pt-8 pb-12">
         <div className="container mx-auto text-left md:text-center mb-8">
           <h1 className="text-3xl md:text-4xl font-bold mb-2">
-            Leader de la billeterie en Afrique de l&apos;ouest
+            Leader de la billeterie en Afrique de l'ouest
           </h1>
           <p className="text-md md:text-lg">
-            Découvrez et réservez les meilleurs événements en Côte d&apos;Ivoire
+            Découvrez et réservez les meilleurs événements en Côte d'Ivoire
           </p>
         </div>
         {isLoadingEvents && (
