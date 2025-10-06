@@ -14,9 +14,11 @@ const firebaseConfig = {
 
 // Initialize Firebase
 const app: FirebaseApp = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-
 const db: Firestore = getFirestore(app);
+
+// IMPORTANT: Export 'auth' as a function call to ensure it's initialized correctly in the client context.
 const auth = getAuth(app);
 
 
 export { app, db, auth };
+
