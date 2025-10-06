@@ -1,6 +1,10 @@
 
 // src/lib/firebase-admin.ts
 import admin from 'firebase-admin';
+import dotenv from 'dotenv';
+
+// Load environment variables from .env.local
+dotenv.config();
 
 // Ensure this file is only run on the server
 if (typeof window !== 'undefined') {
@@ -52,4 +56,3 @@ try {
 
 export const adminAuth = adminAuthInstance;
 export const adminDb = adminDbInstance;
-
