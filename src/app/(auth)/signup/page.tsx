@@ -9,12 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react"; // Added React import
+import React, { useState } from "react"; 
 import { useToast } from "@/hooks/use-toast";
 import type { UserRole } from "@/lib/types";
-// import { auth } from "@/lib/firebase"; // No longer directly using client-side auth creation here
-// import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth"; // No longer directly using
-// import { createUserProfile } from "@/services/userService"; // Backend will handle profile creation
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -24,7 +21,7 @@ const signupFormSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
   password: z.string().min(6, { message: "Password must be at least 6 characters." }),
   confirmPassword: z.string(),
-  role: z.enum(['buyer', 'promoter', 'admin'], { required_error: "Please select a role." }),
+  role: z.enum(['buyer', 'promoter'], { required_error: "Please select a role." }),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match.",
   path: ["confirmPassword"],
@@ -68,7 +65,6 @@ export default function SignupPage() {
         throw new Error(data.error || `Signup failed with status: ${response.status}`);
       }
       
-      // If using client-side role storage for immediate UI updates (optional, backend is source of truth)
       if (typeof window !== 'undefined') {
         localStorage.setItem('eventConnectCurrentUserRole', values.role as UserRole);
       }
@@ -79,16 +75,12 @@ export default function SignupPage() {
           duration: 10000,
       });
       
-      // Optionally redirect to login or a "please verify email" page
-      // router.push('/login'); 
-
     } catch (error: any) {
       console.error("Signup error:", error);
       let errorMessage = "An unexpected error occurred during signup.";
       if (error.message) {
           errorMessage = error.message;
       }
-      // More specific error handling based on common API responses
       if (errorMessage.includes("Email already in use")) {
         errorMessage = "This email address is already in use. Please login or use a different email.";
       } else if (errorMessage.includes("Password must be at least 6 characters long")) {
@@ -185,8 +177,6 @@ export default function SignupPage() {
                       <SelectContent>
                         <SelectItem value="buyer">Ticket Buyer</SelectItem>
                         <SelectItem value="promoter">Event Promoter</SelectItem>
-                        {/* Admin role typically shouldn't be selectable by users during public signup */}
-                        <SelectItem value="admin">Administrator</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />

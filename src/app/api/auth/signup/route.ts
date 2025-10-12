@@ -8,7 +8,7 @@ const signupSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
   fullName: z.string().min(2),
-  role: z.enum(['buyer', 'promoter', 'admin']),
+  role: z.enum(['buyer', 'promoter']), // Admin role removed from public signup
 });
 
 export async function POST(request: NextRequest) {
@@ -26,18 +26,21 @@ export async function POST(request: NextRequest) {
     }
 
     const { email, password, fullName, role } = validation.data;
-
+    
     // Create user in Firebase Authentication
     const userRecord = await adminAuth.createUser({
       email: email,
       password: password,
       displayName: fullName,
-      emailVerified: false, // Set to false, verification email will be sent
+      emailVerified: false, 
     });
+
+    // Set custom claim for the user's role
+    await adminAuth.setCustomUserClaims(userRecord.uid, { role: role });
 
     // Store additional user profile information in Firestore
     const userProfileData = {
-      uid: userRecord.uid, // Firebase UID
+      uid: userRecord.uid,
       name: fullName,
       email: email,
       role: role as UserRole,
@@ -46,18 +49,6 @@ export async function POST(request: NextRequest) {
     };
     await adminDb.collection('users').doc(userRecord.uid).set(userProfileData);
     
-    // Send verification email
-    // Note: Firebase Admin SDK's generateEmailVerificationLink() creates a link.
-    // You'd typically use this link with your own email sending service (e.g., SendGrid, Nodemailer).
-    // For simplicity, Firebase Client SDK handles sending this more directly.
-    // Here, we'll rely on Firebase Auth's default behavior if email verification is enabled in your project,
-    // or you'd integrate an email service.
-    // Firebase automatically sends a verification email if you enable it in the Firebase console
-    // for the email/password provider. If you want custom emails, you need an email service.
-
-    // For now, we assume Firebase project settings handle the verification email upon user creation
-    // or the client-side can prompt to resend if necessary using client SDK.
-
     return NextResponse.json({ message: 'User created successfully. Please check your email for verification.', userId: userRecord.uid }, { status: 201 });
 
   } catch (error: any) {
