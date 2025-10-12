@@ -151,7 +151,6 @@ export default function LoginPage() {
           case 'auth/user-not-found':
           case 'auth/wrong-password':
           case 'auth/invalid-credential':
-          case 'auth/configuration-not-found':
             errorMessage = "Invalid email or password. Please try again.";
             break;
           case 'auth/invalid-email':
@@ -160,6 +159,9 @@ export default function LoginPage() {
           case 'auth/user-disabled':
             errorMessage = "This account has been disabled.";
             break;
+          case 'auth/configuration-not-found':
+             errorMessage = "Firebase configuration error. Please check your setup.";
+             break;
           default:
             errorMessage = `Login failed: ${error.message}`;
             break;
@@ -235,5 +237,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
-    
