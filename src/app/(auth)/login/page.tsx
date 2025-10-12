@@ -151,6 +151,7 @@ export default function LoginPage() {
           case 'auth/user-not-found':
           case 'auth/wrong-password':
           case 'auth/invalid-credential':
+          case 'auth/configuration-not-found':
             errorMessage = "Invalid email or password. Please try again.";
             break;
           case 'auth/invalid-email':
@@ -234,3 +235,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+    

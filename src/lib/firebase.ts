@@ -1,7 +1,7 @@
 
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getFirestore, type Firestore } from 'firebase/firestore';
-import { getAuth } from "firebase/auth";
+import { getAuth, type Auth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDdE2T7y5_xWLPNg67JvL4jZk0cWtDMIy8",
@@ -13,12 +13,17 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-const app: FirebaseApp = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const db: Firestore = getFirestore(app);
+let app: FirebaseApp;
+if (!getApps().length) {
+  app = initializeApp(firebaseConfig);
+} else {
+  app = getApp();
+}
 
-// IMPORTANT: Export 'auth' as a function call to ensure it's initialized correctly in the client context.
-const auth = getAuth(app);
+const db: Firestore = getFirestore(app);
+const auth: Auth = getAuth(app);
 
 
 export { app, db, auth };
 
+    
