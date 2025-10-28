@@ -8,11 +8,10 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Ticket, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react"; // Added React import
+import React, { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { auth } from "@/lib/firebase"; 
 import { signInWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
-// import { getUserProfile } from "@/services/userService"; // Backend API will fetch profile
 import type { UserRole } from "@/lib/types";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,6 +28,11 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -61,6 +65,7 @@ export default function LoginPage() {
 
 
   const handleLogin = async (values: LoginFormValues) => {
+    if (!isMounted) return;
     setIsLoading(true);
 
     try {
@@ -93,19 +98,18 @@ export default function LoginPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${idToken}` // Or send token in body
+          'Authorization': `Bearer ${idToken}`
         },
-        body: JSON.stringify({ idToken }), // Send token in body as well, common pattern
+        body: JSON.stringify({ idToken }),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
-        // If API call fails, sign out the user from client-side Firebase session too
+        const data = await response.json();
         await auth.signOut();
         throw new Error(data.error || `Login API failed: ${response.status}`);
       }
       
+      const data = await response.json();
       const userProfile = data.user;
 
       if (!userProfile) {
@@ -116,23 +120,18 @@ export default function LoginPage() {
       }
       
       const userRole: UserRole = userProfile.role;
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('eventConnectCurrentUserRole', userRole);
-      }
+      localStorage.setItem('eventConnectCurrentUserRole', userRole);
       
       toast({
           title: "Login Successful!",
           description: `Welcome back, ${userProfile.name}! Logged in as ${userRole}.`,
       });
       
-      if (typeof window !== 'undefined') {
-          const redirectAfterLogin = localStorage.getItem('redirectAfterLogin');
-          if (redirectAfterLogin) {
-              localStorage.removeItem('redirectAfterLogin');
-              router.push(redirectAfterLogin);
-              setIsLoading(false);
-              return; 
-          }
+      const redirectAfterLogin = localStorage.getItem('redirectAfterLogin');
+      if (redirectAfterLogin) {
+          localStorage.removeItem('redirectAfterLogin');
+          router.push(redirectAfterLogin);
+          return; 
       }
 
       if (userRole === 'admin') {
@@ -219,7 +218,7 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-lg py-3" disabled={isLoading}>
+              <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-lg py-3" disabled={isLoading || !isMounted}>
                 {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Sign In"}
               </Button>
             </form>
