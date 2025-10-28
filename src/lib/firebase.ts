@@ -12,12 +12,10 @@ const firebaseConfig = {
   appId: "1:1061864975635:web:1291e76f660f820ba7fee6"
 };
 
-// Initialize Firebase
-const app: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
+// Initialize Firebase for client-side
+const app: FirebaseApp = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const db: Firestore = getFirestore(app);
 const auth: Auth = getAuth(app);
 
 
 export { app, db, auth };
-
-    
