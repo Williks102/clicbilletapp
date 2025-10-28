@@ -12,8 +12,8 @@ const firebaseConfig = {
   appId: "1:1061864975635:web:1291e76f660f820ba7fee6"
 };
 
-// Initialize Firebase for client-side
-const app: FirebaseApp = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+// Singleton pattern to initialize Firebase app only once
+const app: FirebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 const db: Firestore = getFirestore(app);
 const auth: Auth = getAuth(app);
 
