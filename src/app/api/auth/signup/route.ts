@@ -1,3 +1,4 @@
+
 // src/app/api/auth/signup/route.ts
 import { NextResponse, type NextRequest } from 'next/server';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';

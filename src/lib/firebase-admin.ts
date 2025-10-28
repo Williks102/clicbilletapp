@@ -11,17 +11,20 @@ if (typeof window !== 'undefined') {
   throw new Error('Firebase Admin SDK should only be used on the server.');
 }
 
+let adminAuth: admin.auth.Auth | null = null;
+let adminDb: admin.firestore.Firestore | null = null;
+
 if (!admin.apps.length) {
   try {
     const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY;
     if (!privateKey) {
-      throw new Error('FIREBASE_ADMIN_PRIVATE_KEY environment variable is not set.');
+      throw new Error('FIREBASE_ADMIN_PRIVATE_KEY environment variable is not set. Please check your .env.local file.');
     }
     if (!process.env.FIREBASE_ADMIN_PROJECT_ID) {
-      throw new Error('FIREBASE_ADMIN_PROJECT_ID environment variable is not set.');
+      throw new Error('FIREBASE_ADMIN_PROJECT_ID environment variable is not set. Please check your .env.local file.');
     }
     if (!process.env.FIREBASE_ADMIN_CLIENT_EMAIL) {
-      throw new Error('FIREBASE_ADMIN_CLIENT_EMAIL environment variable is not set.');
+      throw new Error('FIREBASE_ADMIN_CLIENT_EMAIL environment variable is not set. Please check your .env.local file.');
     }
 
     admin.initializeApp({
@@ -30,29 +33,21 @@ if (!admin.apps.length) {
         clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
         privateKey: privateKey.replace(/\\n/g, '\n'),
       }),
-      // databaseURL: `https://${process.env.FIREBASE_ADMIN_PROJECT_ID}.firebaseio.com` // Optional: if using Realtime Database
     });
     console.log('Firebase Admin SDK initialized successfully.');
   } catch (error: any) {
-    console.error('Firebase Admin SDK initialization error:', error.message);
-    // Optionally, you might want to throw the error or handle it in a way
-    // that prevents the app from running if admin SDK is crucial for all backend operations.
-    // For now, we log it. Some API routes might fail if adminAuth or adminDb are used without successful init.
+    console.error('CRITICAL: Firebase Admin SDK initialization error:', error.message);
+    // Do not proceed if initialization fails. The instances will remain null.
   }
 }
 
-let adminAuthInstance: admin.auth.Auth | null = null;
-let adminDbInstance: admin.firestore.Firestore | null = null;
-
-try {
-  if (admin.apps.length > 0) {
-    adminAuthInstance = admin.auth();
-    adminDbInstance = admin.firestore();
-  }
-} catch (e) {
-    console.error("Failed to get Firebase Admin instances after potential initialization:", e)
+// Only assign instances if initialization was successful
+if (admin.apps.length > 0) {
+    adminAuth = admin.auth();
+    adminDb = admin.firestore();
+} else {
+    console.error("CRITICAL: Firebase Admin SDK not initialized. API routes using admin features will fail.");
 }
 
-
-export const adminAuth = adminAuthInstance;
-export const adminDb = adminDbInstance;
+// Export potentially null objects, but the API routes should check for their existence.
+export { adminAuth, adminDb };
