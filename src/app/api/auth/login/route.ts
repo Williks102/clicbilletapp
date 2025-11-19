@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     if (!userDoc.exists) {
       // This case should ideally not happen if signup ensures profile creation
       console.error(`No user profile found in Firestore for UID: ${uid} after token verification.`);
-      return NextResponse.json({ error: 'User profile not found.' }, { status: 404 });
+      return NextResponse.json({ error: 'User profile not found in database.' }, { status: 404 });
     }
 
     const userProfile = { id: userDoc.id, ...userDoc.data() };
@@ -44,3 +44,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'An unexpected error occurred during token verification.', details: error.message }, { status: 500 });
   }
 }
+

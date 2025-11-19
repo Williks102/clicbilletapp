@@ -10,12 +10,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { auth } from "@/lib/firebase"; 
-import { signInWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
+import { getAuth, signInWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
+import { app } from '@/lib/firebase';
 import type { UserRole } from "@/lib/types";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+
+const auth = getAuth(app);
 
 const loginFormSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
@@ -103,13 +105,13 @@ export default function LoginPage() {
         body: JSON.stringify({ idToken }),
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
-        const data = await response.json();
         await auth.signOut();
         throw new Error(data.error || `Login API failed: ${response.status}`);
       }
       
-      const data = await response.json();
       const userProfile = data.user;
 
       if (!userProfile) {
