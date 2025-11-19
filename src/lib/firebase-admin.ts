@@ -31,6 +31,7 @@ if (!admin.apps.length) {
       credential: admin.credential.cert({
         projectId: process.env.FIREBASE_ADMIN_PROJECT_ID,
         clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
+        // This is the crucial fix: replace literal '\n' with actual newlines
         privateKey: privateKey.replace(/\\n/g, '\n'),
       }),
     });
@@ -51,3 +52,4 @@ if (admin.apps.length > 0) {
 
 // Export potentially null objects, but the API routes should check for their existence.
 export { adminAuth, adminDb };
+
